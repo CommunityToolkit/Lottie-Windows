@@ -247,9 +247,9 @@ namespace
         winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
         ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>
     {
-        Effect(GUID const& id, winrt::Windows::Foundation::IInspectable property) :
+        Effect(GUID const& id, std::vector<winrt::Windows::Foundation::IInspectable> properties) :
             m_id(id),
-            m_property(std::move(property))
+            m_properties(std::move(properties))
         {
         }
 
@@ -276,7 +276,7 @@ namespace
 
         IFACEMETHODIMP GetPropertyCount(UINT* count) noexcept override
         {
-            *count = 1;
+            *count = static_cast<UINT>(m_properties.size());
             return S_OK;
         }
 
@@ -284,12 +284,12 @@ namespace
         {
             *value = nullptr;
 
-            if (index != 0)
+            if (index >= m_properties.size())
             {
                 return E_BOUNDS;
             }
 
-            auto pv = m_property.try_as<ABI::Windows::Foundation::IPropertyValue>();
+            auto pv = m_properties[index].try_as<ABI::Windows::Foundation::IPropertyValue>();
             if (pv)
             {
                 *value = pv.detach();
@@ -329,7 +329,7 @@ namespace
 
     private:
         GUID m_id;
-        winrt::Windows::Foundation::IInspectable m_property;
+        std::vector<winrt::Windows::Foundation::IInspectable> m_properties;
         winrt::hstring m_name;
         std::vector<winrt::Windows::Graphics::Effects::IGraphicsEffectSource> m_sources;
     };
@@ -395,6 +395,7 @@ namespace
             m_strings(Count(root.strings())),
             m_stringCached(Count(root.strings())),
             m_visuals(Count(root.visuals()), nullptr),
+            m_visualsBuilding(Count(root.visuals())),
             m_shapes(Count(root.shapes()), nullptr),
             m_geometries(Count(root.geometries()), nullptr),
             m_paths(Count(root.canvas_geometries()), nullptr),
@@ -909,6 +910,7 @@ namespace
                 return nullptr;
             }
 
+            TraversalGuard const traversalGuard(*this);
             auto const index = reference & IndexMask;
 
             switch (static_cast<Fb::ObjectCategory>(reference >> CategoryShift))
@@ -957,6 +959,7 @@ namespace
             }
 
             TraversalGuard const traversalGuard(*this);
+            m_visualsBuilding[index] = true;
             auto const* source = At(m_root.visuals(), index);
 
             // The concrete type is known only here. Everything below this point,
@@ -1036,7 +1039,9 @@ namespace
                 auto collection = container.Children();
                 for (uint32_t i = 0; i != children->size(); ++i)
                 {
-                    auto child = GetVisual(children->Get(i));
+                    auto const childIndex = children->Get(i);
+                    Check(childIndex < m_visualsBuilding.size() && !m_visualsBuilding[childIndex]);
+                    auto child = GetVisual(childIndex);
                     Check(child != nullptr);
                     collection.InsertAtTop(child);
                 }
@@ -1044,6 +1049,7 @@ namespace
 
             StartAnimations(visual, source->base());
 
+            m_visualsBuilding[index] = false;
             return visual;
         }
 
@@ -1630,6 +1636,7 @@ namespace
                 return m_brushes[index];
             }
 
+            TraversalGuard const traversalGuard(*this);
             auto const* source = At(m_root.brushes(), index);
 
             CompositionBrush result{ nullptr };
@@ -2044,12 +2051,16 @@ namespace
                 // the mode from the buffer is the D2D value.
                 effect = winrt::make_self<Effect>(
                     CLSID_D2D1Composite,
-                    winrt::box_value(static_cast<uint32_t>(source->mode())));
+                    std::vector<winrt::Windows::Foundation::IInspectable>{
+                        winrt::box_value(static_cast<uint32_t>(source->mode())) });
                 break;
             case Fb::EffectKind::GaussianBlur:
                 effect = winrt::make_self<Effect>(
                     CLSID_D2D1GaussianBlur,
-                    winrt::box_value(source->blur_amount()));
+                    std::vector<winrt::Windows::Foundation::IInspectable>{
+                        winrt::box_value(source->blur_amount()),
+                        winrt::box_value(uint32_t{ D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED }),
+                        winrt::box_value(uint32_t{ D2D1_BORDER_MODE_SOFT }) });
                 break;
             default:
                 ThrowMalformed();
@@ -2366,6 +2377,7 @@ namespace
         std::vector<winrt::hstring> m_strings;
         std::vector<uint8_t> m_stringCached;
         std::vector<Visual> m_visuals;
+        std::vector<bool> m_visualsBuilding;
         std::vector<CompositionShape> m_shapes;
         std::vector<CompositionGeometry> m_geometries;
         std::vector<CompositionPath> m_paths;

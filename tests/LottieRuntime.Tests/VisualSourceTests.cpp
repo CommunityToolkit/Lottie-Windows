@@ -22,6 +22,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -135,6 +136,28 @@ namespace
         Require(unique.HasKey(L"A B ~\u00A0"), "Marker control-character filtering changed.");
         Require(unique.HasKey(L"Overlapping") && unique.Lookup(L"Overlapping") == 0,
             "Unique policy dropped an overlapping marker.");
+    }
+
+    void TestUnsupportedUap(Compositor const& compositor)
+    {
+        flatbuffers::FlatBufferBuilder builder;
+        auto const metadata = Fb::CreateMetadata(builder, 0, 64, 32, 10000000, 60);
+        auto const strings = builder.CreateVector(std::vector{ builder.CreateString("Animation") });
+        auto const visuals = builder.CreateVector(std::vector{ Fb::CreateVisual(builder) });
+        Fb::LottieCompositionBuilder composition(builder);
+        composition.add_schema_version(1);
+        composition.add_required_uap_version(std::numeric_limits<uint16_t>::max());
+        composition.add_root_visual(0);
+        composition.add_visuals(visuals);
+        composition.add_strings(strings);
+        composition.add_metadata(metadata);
+        Fb::FinishLottieCompositionBuffer(builder, composition.Finish());
+        std::span<std::byte const> bytes{
+            reinterpret_cast<std::byte const*>(builder.GetBufferPointer()), builder.GetSize() };
+        auto source = Runtime::CreateAnimatedVisualSource(bytes);
+        winrt::Windows::Foundation::IInspectable diagnostics{ nullptr };
+        Require(source.TryCreateAnimatedVisual(compositor, diagnostics) == nullptr, "Unsupported UAP accepted.");
+        Require(winrt::unbox_value_or<winrt::hstring>(diagnostics, L"") != L"", "Missing UAP diagnostics.");
     }
 
     void Test(Compositor const& compositor, wchar_t const* path)
@@ -280,6 +303,7 @@ int wmain(int argc, wchar_t** argv)
             winrt::Windows::UI::Xaml::Controls::Grid host;
             auto compositor = winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(host).Compositor();
             TestMarkerPolicies();
+            TestUnsupportedUap(compositor);
 
             try
             {

@@ -73,8 +73,13 @@ namespace CommunityToolkit::WinUI2::Lottie
 
         bool IsUapPresent(uint16_t version)
         {
+#if defined(LOTTIE_RUNTIME_WINUI3)
+            (void)version;
+            return true;
+#else
             return winrt::Windows::Foundation::Metadata::ApiInformation::IsApiContractPresent(
                 L"Windows.Foundation.UniversalApiContract", version);
+#endif
         }
 
         Fb::LottieComposition const* Verify(std::span<std::byte const> buffer)
@@ -199,6 +204,7 @@ namespace CommunityToolkit::WinUI2::Lottie
                 diagnostics = nullptr;
                 if (!IsUapPresent(m_composition->required_uap_version()))
                 {
+                    diagnostics = winrt::box_value(L"The required UniversalApiContract version is unavailable.");
                     return nullptr;
                 }
                 if (!m_options.ReportLoadErrors)

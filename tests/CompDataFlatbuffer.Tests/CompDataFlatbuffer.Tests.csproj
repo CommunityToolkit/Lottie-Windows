@@ -30,6 +30,10 @@
   <Import Project="$(_SourceDir)WinUIXamlMediaData\WinUIXamlMediaData.projitems" Label="Shared" />
 
   <ItemGroup>
+    <ProjectReference Include="..\..\LottieGen\DotnetTool\LottieGen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Google.FlatBuffers" Version="25.2.10" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />

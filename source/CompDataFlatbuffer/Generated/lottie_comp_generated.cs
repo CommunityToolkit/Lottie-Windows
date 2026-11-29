@@ -9,7 +9,7 @@ using global::System;
 using global::System.Collections.Generic;
 using global::Google.FlatBuffers;
 
-public enum ObjectCategory : byte
+internal enum ObjectCategory : byte
 {
   Visual = 0,
   Shape = 1,
@@ -27,7 +27,7 @@ public enum ObjectCategory : byte
   ViewBox = 13,
 };
 
-public enum VisualKind : byte
+internal enum VisualKind : byte
 {
   Container = 0,
   Sprite = 1,
@@ -35,13 +35,13 @@ public enum VisualKind : byte
   Layer = 3,
 };
 
-public enum ShapeKind : byte
+internal enum ShapeKind : byte
 {
   Container = 0,
   Sprite = 1,
 };
 
-public enum GeometryKind : byte
+internal enum GeometryKind : byte
 {
   Path = 0,
   Rectangle = 1,
@@ -49,7 +49,7 @@ public enum GeometryKind : byte
   Ellipse = 3,
 };
 
-public enum BrushKind : byte
+internal enum BrushKind : byte
 {
   Color = 0,
   LinearGradient = 1,
@@ -59,38 +59,38 @@ public enum BrushKind : byte
   Effect = 5,
 };
 
-public enum ClipKind : byte
+internal enum ClipKind : byte
 {
   Inset = 0,
   Geometric = 1,
 };
 
-public enum ShadowKind : byte
+internal enum ShadowKind : byte
 {
   Drop = 0,
 };
 
-public enum SurfaceKind : byte
+internal enum SurfaceKind : byte
 {
   VisualSurface = 0,
   LoadedImageFromUri = 1,
   LoadedImageFromStream = 2,
 };
 
-public enum EffectKind : byte
+internal enum EffectKind : byte
 {
   Composite = 0,
   GaussianBlur = 1,
 };
 
-public enum EasingKind : byte
+internal enum EasingKind : byte
 {
   Linear = 0,
   CubicBezier = 1,
   Step = 2,
 };
 
-public enum AnimationKind : byte
+internal enum AnimationKind : byte
 {
   Scalar = 0,
   Vector2 = 1,
@@ -102,13 +102,13 @@ public enum AnimationKind : byte
   Expression = 7,
 };
 
-public enum KeyFrameKind : byte
+internal enum KeyFrameKind : byte
 {
   Value = 0,
   Expression = 1,
 };
 
-public enum CanvasGeometryKind : byte
+internal enum CanvasGeometryKind : byte
 {
   Combination = 0,
   Ellipse = 1,
@@ -118,7 +118,7 @@ public enum CanvasGeometryKind : byte
   TransformedGeometry = 5,
 };
 
-public enum PathOp : byte
+internal enum PathOp : byte
 {
   BeginFigure = 0,
   EndFigure = 1,
@@ -126,7 +126,7 @@ public enum PathOp : byte
   AddCubicBezier = 3,
 };
 
-public enum PropertyValueType : byte
+internal enum PropertyValueType : byte
 {
   None = 0,
   Color = 1,
@@ -136,7 +136,7 @@ public enum PropertyValueType : byte
   Vector4 = 5,
 };
 
-public struct Vec2 : IFlatbufferObject
+internal struct Vec2 : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -154,7 +154,7 @@ public struct Vec2 : IFlatbufferObject
   }
 }
 
-public struct Vec3 : IFlatbufferObject
+internal struct Vec3 : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -174,7 +174,7 @@ public struct Vec3 : IFlatbufferObject
   }
 }
 
-public struct Vec4 : IFlatbufferObject
+internal struct Vec4 : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -196,7 +196,7 @@ public struct Vec4 : IFlatbufferObject
   }
 }
 
-public struct Mat3x2 : IFlatbufferObject
+internal struct Mat3x2 : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -222,7 +222,7 @@ public struct Mat3x2 : IFlatbufferObject
   }
 }
 
-public struct Mat4x4 : IFlatbufferObject
+internal struct Mat4x4 : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -268,7 +268,7 @@ public struct Mat4x4 : IFlatbufferObject
   }
 }
 
-public struct Color : IFlatbufferObject
+internal struct Color : IFlatbufferObject
 {
   private Struct __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -290,7 +290,7 @@ public struct Color : IFlatbufferObject
   }
 }
 
-public struct Animator : IFlatbufferObject
+internal struct Animator : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -326,7 +326,7 @@ public struct Animator : IFlatbufferObject
 }
 
 
-static public class AnimatorVerify
+static internal class AnimatorVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -337,7 +337,7 @@ static public class AnimatorVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct CompObj : IFlatbufferObject
+internal struct CompObj : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -379,7 +379,7 @@ public struct CompObj : IFlatbufferObject
 }
 
 
-static public class CompObjVerify
+static internal class CompObjVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -390,7 +390,7 @@ static public class CompObjVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct PropertyValue : IFlatbufferObject
+internal struct PropertyValue : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -419,7 +419,7 @@ public struct PropertyValue : IFlatbufferObject
 }
 
 
-static public class PropertyValueVerify
+static internal class PropertyValueVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -432,7 +432,7 @@ static public class PropertyValueVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct ReferenceParameter : IFlatbufferObject
+internal struct ReferenceParameter : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -464,7 +464,7 @@ public struct ReferenceParameter : IFlatbufferObject
 }
 
 
-static public class ReferenceParameterVerify
+static internal class ReferenceParameterVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -474,7 +474,7 @@ static public class ReferenceParameterVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct SourceParameter : IFlatbufferObject
+internal struct SourceParameter : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -506,7 +506,7 @@ public struct SourceParameter : IFlatbufferObject
 }
 
 
-static public class SourceParameterVerify
+static internal class SourceParameterVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -516,7 +516,7 @@ static public class SourceParameterVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct KeyFrame : IFlatbufferObject
+internal struct KeyFrame : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -551,7 +551,7 @@ public struct KeyFrame : IFlatbufferObject
 }
 
 
-static public class KeyFrameVerify
+static internal class KeyFrameVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -567,7 +567,7 @@ static public class KeyFrameVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Visual : IFlatbufferObject
+internal struct Visual : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -646,7 +646,7 @@ public struct Visual : IFlatbufferObject
 }
 
 
-static public class VisualVerify
+static internal class VisualVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -672,7 +672,7 @@ static public class VisualVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Shape : IFlatbufferObject
+internal struct Shape : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -755,7 +755,7 @@ public struct Shape : IFlatbufferObject
 }
 
 
-static public class ShapeVerify
+static internal class ShapeVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -783,7 +783,7 @@ static public class ShapeVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Geometry : IFlatbufferObject
+internal struct Geometry : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -824,7 +824,7 @@ public struct Geometry : IFlatbufferObject
 }
 
 
-static public class GeometryVerify
+static internal class GeometryVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -843,7 +843,7 @@ static public class GeometryVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Brush : IFlatbufferObject
+internal struct Brush : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -926,7 +926,7 @@ public struct Brush : IFlatbufferObject
 }
 
 
-static public class BrushVerify
+static internal class BrushVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -957,7 +957,7 @@ static public class BrushVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct GradientStop : IFlatbufferObject
+internal struct GradientStop : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -982,7 +982,7 @@ public struct GradientStop : IFlatbufferObject
 }
 
 
-static public class GradientStopVerify
+static internal class GradientStopVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -993,7 +993,7 @@ static public class GradientStopVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct ViewBox : IFlatbufferObject
+internal struct ViewBox : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1016,7 +1016,7 @@ public struct ViewBox : IFlatbufferObject
 }
 
 
-static public class ViewBoxVerify
+static internal class ViewBoxVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1026,7 +1026,7 @@ static public class ViewBoxVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Clip : IFlatbufferObject
+internal struct Clip : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1063,7 +1063,7 @@ public struct Clip : IFlatbufferObject
 }
 
 
-static public class ClipVerify
+static internal class ClipVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1080,7 +1080,7 @@ static public class ClipVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Shadow : IFlatbufferObject
+internal struct Shadow : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1115,7 +1115,7 @@ public struct Shadow : IFlatbufferObject
 }
 
 
-static public class ShadowVerify
+static internal class ShadowVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1131,7 +1131,7 @@ static public class ShadowVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Surface : IFlatbufferObject
+internal struct Surface : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1176,7 +1176,7 @@ public struct Surface : IFlatbufferObject
 }
 
 
-static public class SurfaceVerify
+static internal class SurfaceVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1191,7 +1191,7 @@ static public class SurfaceVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Effect : IFlatbufferObject
+internal struct Effect : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1247,7 +1247,7 @@ public struct Effect : IFlatbufferObject
 }
 
 
-static public class EffectVerify
+static internal class EffectVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1260,7 +1260,7 @@ static public class EffectVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Easing : IFlatbufferObject
+internal struct Easing : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1297,7 +1297,7 @@ public struct Easing : IFlatbufferObject
 }
 
 
-static public class EasingVerify
+static internal class EasingVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1314,7 +1314,7 @@ static public class EasingVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Animation : IFlatbufferObject
+internal struct Animation : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1382,7 +1382,7 @@ public struct Animation : IFlatbufferObject
 }
 
 
-static public class AnimationVerify
+static internal class AnimationVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1398,7 +1398,7 @@ static public class AnimationVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct PropertySet : IFlatbufferObject
+internal struct PropertySet : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1440,7 +1440,7 @@ public struct PropertySet : IFlatbufferObject
 }
 
 
-static public class PropertySetVerify
+static internal class PropertySetVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1451,7 +1451,7 @@ static public class PropertySetVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Controller : IFlatbufferObject
+internal struct Controller : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1495,7 +1495,7 @@ public struct Controller : IFlatbufferObject
 }
 
 
-static public class ControllerVerify
+static internal class ControllerVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1508,7 +1508,7 @@ static public class ControllerVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct PropertyBinding : IFlatbufferObject
+internal struct PropertyBinding : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1541,7 +1541,7 @@ public struct PropertyBinding : IFlatbufferObject
 }
 
 
-static public class PropertyBindingVerify
+static internal class PropertyBindingVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1556,7 +1556,7 @@ static public class PropertyBindingVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Marker : IFlatbufferObject
+internal struct Marker : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1592,7 +1592,7 @@ public struct Marker : IFlatbufferObject
 }
 
 
-static public class MarkerVerify
+static internal class MarkerVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1603,7 +1603,7 @@ static public class MarkerVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct Metadata : IFlatbufferObject
+internal struct Metadata : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1671,7 +1671,7 @@ public struct Metadata : IFlatbufferObject
 }
 
 
-static public class MetadataVerify
+static internal class MetadataVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1687,7 +1687,7 @@ static public class MetadataVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct LottieComposition : IFlatbufferObject
+internal struct LottieComposition : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -1907,7 +1907,7 @@ public struct LottieComposition : IFlatbufferObject
 }
 
 
-static public class LottieCompositionVerify
+static internal class LottieCompositionVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {
@@ -1936,7 +1936,7 @@ static public class LottieCompositionVerify
       && verifier.VerifyTableEnd(tablePos);
   }
 }
-public struct CanvasGeometry : IFlatbufferObject
+internal struct CanvasGeometry : IFlatbufferObject
 {
   private Table __p;
   public ByteBuffer ByteBuffer { get { return __p.bb; } }
@@ -2023,7 +2023,7 @@ public struct CanvasGeometry : IFlatbufferObject
 }
 
 
-static public class CanvasGeometryVerify
+static internal class CanvasGeometryVerify
 {
   static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
   {

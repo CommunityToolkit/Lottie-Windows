@@ -57,7 +57,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         /// <param name="category">The vector that <paramref name="index"/> indexes.</param>
         /// <param name="index">The index of the node within that vector.</param>
         /// <returns>The packed object reference.</returns>
-        public static uint PackObjectReference(Schema.ObjectCategory category, int index)
+        internal static uint PackObjectReference(Schema.ObjectCategory category, int index)
             => ((uint)category << ObjectReferenceIndexBits) | ((uint)index & ObjectReferenceIndexMask);
 
         /// <summary>
@@ -65,7 +65,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         /// </summary>
         /// <param name="reference">A packed object reference.</param>
         /// <returns>The category of the referenced node.</returns>
-        public static Schema.ObjectCategory UnpackCategory(uint reference)
+        internal static Schema.ObjectCategory UnpackCategory(uint reference)
             => (Schema.ObjectCategory)(reference >> ObjectReferenceIndexBits);
 
         /// <summary>

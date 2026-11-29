@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.WindowsAppSDK" Version="[1.6.241114003]" />
+    <PackageDownload Include="Microsoft.Web.WebView2" Version="[1.0.3240.44]" />
+  </ItemGroup>
+</Project>

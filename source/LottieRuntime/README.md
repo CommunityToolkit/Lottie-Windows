@@ -17,11 +17,44 @@ interpreter.
 
 ## Producing buffers
 
+### Getting LottieGen
+
+Use a LottieGen package that includes `-Language flatbuffer` and install the
+.NET 9 runtime. The commands below require the .NET 9 SDK or later. Pin the tool's
+version in a local manifest at the application or solution root:
+
 ```powershell
-LottieGen -InputFile animation.json -Language flatbuffer -OutputFolder .
+# Run only if the repository has no tool manifest.
+dotnet new tool-manifest
+dotnet tool install LottieGen --version VERSION
+dotnet tool restore
 ```
 
-If one translation covers the requested UAP range, this writes
+Replace `VERSION` with the selected package version and commit the generated
+`dotnet-tools.json` manifest, at the root or under `.config` depending on the SDK.
+On other machines and in CI, run `dotnet tool restore` before building. Builds
+invoke the installed tool without restoring it.
+
+For an unpublished build from this repository, first pack the tool and install
+that version from the local package directory:
+
+```powershell
+dotnet pack .\LottieGen\DotnetTool\LottieGen.csproj -o C:\packages
+dotnet tool install LottieGen --version VERSION --add-source C:\packages
+```
+
+Alternatively, build `LottieGen\DotnetTool\LottieGen.csproj` and set
+`LottieGenToolPath` in the consuming project to the resulting `LottieGen.exe`.
+This bypasses tool-manifest lookup.
+
+### Running the tool directly
+
+```powershell
+dotnet tool run LottieGen -- -InputFile animation.json -Language flatbuffer -WinUIVersion 3.0 -OutputFolder .
+```
+
+WinUI 3 generates a single latest-contract translation. For WinUI 2, use
+`-WinUIVersion 2.8`. If one translation covers the requested UAP range, this writes
 `Animation.lcomp`. If fallbacks are required, LottieGen writes one file per
 supported range, for example:
 
@@ -35,7 +68,95 @@ The consumer selects the file matching its Composition API contract. The data is
 not tied to either projection: the same variant can be read by the WinUI 2 or
 WinUI 3 builder when that projection provides the APIs required by the variant.
 
+### Generating JSON assets during a build
+
+The native package's build targets support a `LottieAnimation` item in
+`.vcxproj` and `.csproj` files:
+
+```xml
+<ItemGroup>
+  <LottieAnimation Include="Animations\Spinner.json" />
+  <LottieAnimation Include="Animations\Confirmation.json" />
+</ItemGroup>
+```
+
+For C++, install `CommunityToolkit.WinUI.Lottie.Native` and select
+`LottieRuntimeProjection` as described below. An SDK-style C# project can
+reference the same package for its generation targets:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="CommunityToolkit.WinUI.Lottie.Native"
+                    Version="VERSION" PrivateAssets="all" />
+  <LottieAnimation Include="Animations\Spinner.json" />
+</ItemGroup>
+<PropertyGroup>
+  <LottieGenWinUIVersion>3.0</LottieGenWinUIVersion>
+  <LottieGenStrict>true</LottieGenStrict>
+</PropertyGroup>
+```
+
+The C# import runs generation without compiling the native reader. Managed
+playback integration is separate from this build step.
+
+Generation runs before compilation. Intermediate files go under
+`$(IntermediateOutputPath)Lottie` (`$(IntDir)Lottie` for C++), and all generated
+variants are copied to `$(OutDir)Lottie\Spinner`. For WinUI 3, the example produces
+`Lottie\Spinner\Spinner.lcomp`. WinUI 2 can produce several UAP-specific files.
+The host loads the appropriate output as described below.
+
+The targets skip unchanged inputs, regenerate when inputs, options, the tool
+executable or tool manifest change, and regenerate missing outputs. Clean removes
+the tracked generated files. `@(LottieComposition)` exposes generated paths and
+their `TargetPath` metadata for additional resource or packaging targets.
+The targets copy files; they do not generate C++ resource scripts or embed managed
+resources.
+
+| Setting | Default |
+| --- | --- |
+| `LottieGenWinUIVersion` | `2.8` for native WinUI 2 projects; otherwise `3.0` |
+| `LottieGenStrict` | `false`; `true` fails on parsing or translation issues |
+| `LottieGenToolPath` | Empty; uses the local tool manifest |
+| `LottieGenToolManifest` | Nearest ancestor's `dotnet-tools.json` or `.config\dotnet-tools.json`; `.config` wins at the same level |
+| Per-item `OutputName` | JSON filename without its extension |
+
+`OutputName` selects the intermediate and output subfolder; the `.lcomp` filename
+comes from the JSON filename. Use distinct values for inputs with the same filename:
+
+```xml
+<ItemGroup>
+  <LottieAnimation Include="Light\Spinner.json" OutputName="LightSpinner" />
+  <LottieAnimation Include="Dark\Spinner.json" OutputName="DarkSpinner" />
+</ItemGroup>
+```
+
 ## Incorporating the reader
+
+### Native NuGet package
+
+Install `CommunityToolkit.WinUI.Lottie.Native` into a C++ project through
+Visual Studio's NuGet package manager. Its `build\native` targets add the reader
+sources, headers, projection definition, and system libraries to the project.
+The host supplies C++/WinRT and the Microsoft.UI.Xaml 2.8 or Windows App SDK
+projection headers. Set the projection before the package's `.targets` import:
+
+```xml
+<PropertyGroup>
+  <LottieRuntimeProjection>WinUI3</LottieRuntimeProjection>
+</PropertyGroup>
+```
+
+Use `WinUI2` for Windows.UI.Composition hosts. Build code that includes the public
+headers as C++20 or later. The packaged implementation files compile as C++20
+with precompiled headers disabled. To use only the core reader, set
+`LottieRuntimeIncludeVisualSource` to `false` before the import; the default is
+`true`.
+
+The package includes FlatBuffers 25.2.10 headers and license. Consuming it requires
+no vcpkg restore. `LottieGen` is a separate dotnet-tool package and contains the
+generator.
+
+### Source integration
 
 Add `LottieRuntime.cpp` to the native project, define the matching projection
 flag, and add `source\LottieRuntime` and the include directory from the vcpkg
@@ -237,8 +358,9 @@ buffers without metadata.
 ## Validation and safety
 
 The reader verifies the FlatBuffer identifier and structure, range-checks every
-node index, rejects unsupported schema or API-contract versions, detects geometry
-cycles, and limits recursive visual, shape, and geometry traversal to 128 levels.
+node index, rejects unsupported schema versions and unavailable WinUI 2 API contracts,
+detects geometry and visual-child cycles, and limits recursive visual, shape,
+geometry, brush, and object-reference traversal to 128 levels.
 Malformed input throws `winrt::hresult_invalid_argument`; unsupported content
 throws `winrt::hresult_not_implemented`.
 
@@ -261,8 +383,9 @@ builds reuse installed packages and vcpkg's binary cache.
 
 The restore runs vcpkg explicitly; `vcpkg integrate install` is unnecessary.
 User-wide vcpkg auto-linking is disabled for this header-only consumer. Managed
-builds do not restore vcpkg dependencies. Packing `LottieGen` also restores the
-port to include the native headers and license. IDE design-time builds skip restore.
+builds and packing `LottieGen` do not restore vcpkg dependencies. Packing the
+native package restores the port to include the native headers and license.
+IDE design-time builds skip restore.
 
 Defaults are `x64-windows` for x64 and `arm64-windows` for ARM64, with native-host
 `flatc` installed through the port's host dependency. Override
@@ -274,21 +397,81 @@ skips vcpkg discovery and restore. That directory must contain FlatBuffers
 25.2.10 headers; the generated binding checks the version at compile time.
 An explicitly selected vcpkg root without `vcpkg.exe` is an error.
 
+### Packing the native reader
+
+```powershell
+dotnet pack .\LottieRuntime\LottieRuntime.csproj -c Release
+```
+
+The package uses the repository's version and writes to `bin\nupkg`. It is also
+packed by the solution build. With custom headers, provide
+`/p:FlatBuffersIncludeDirectory=C:\deps\flatbuffers\include` and
+`/p:FlatBuffersLicenseFile=C:\deps\flatbuffers\LICENSE.txt`.
+
+The package-consumer smoke test compiles through the extracted package's targets
+and uses its headers and sources. Build LottieGen, then extract the native
+`.nupkg` into `C:\packages\lottie-native`. From a Visual Studio Developer Command
+Prompt at the repository root:
+
+```cmd
+msbuild tests\LottieRuntime.Tests\PackageTests.vcxproj /p:Platform=x64 /p:LottieRuntimeProjection=WinUI2 /p:LottieRuntimePackageRoot=C:\packages\lottie-native /p:ProjectionHeaders=C:\headers\mux /p:LottieGenToolPath="%CD%\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe"
+tests\LottieRuntime.Tests\bin\PackageTests\WinUI2\PackageTests.exe
+```
+
+`ProjectionHeaders` contains the host's generated `winrt\Microsoft.UI.Xaml.*.h`
+headers. To test the core reader independently of the visual-source adapter,
+append `/p:LottieRuntimeIncludeVisualSource=false`.
+
+### WinUI 3 compile/link test
+
+`WinUI3PackageTests.vcxproj` compiles and links the packaged reader and
+`LottieVisualSource.cpp` as C++20 with `/W4 /WX`. It stays outside the main
+solution. Its dependency manifest pins the same Windows App SDK and WebView2
+versions as the managed WinUI 3 project.
+
+After extracting the native package into `C:\packages\lottie-native`, run from
+an x64 Visual Studio Developer Command Prompt at the repository root:
+
+```cmd
+dotnet restore tests\LottieRuntime.Tests\WinUI3Dependencies.csproj -p:BaseIntermediateOutputPath=bin\WinUI3Dependencies\obj\ -p:RestorePackagesPath="%CD%\tests\LottieRuntime.Tests\bin\WinUI3Packages"
+"%WindowsSdkDir%bin\%WindowsSDKVersion%x64\cppwinrt.exe" -base -in sdk+ -in tests\LottieRuntime.Tests\bin\WinUI3Packages\microsoft.windowsappsdk\1.6.241114003\lib\uap10.0 -in tests\LottieRuntime.Tests\bin\WinUI3Packages\microsoft.windowsappsdk\1.6.241114003\lib\uap10.0.18362 -in tests\LottieRuntime.Tests\bin\WinUI3Packages\microsoft.web.webview2\1.0.3240.44\lib\Microsoft.Web.WebView2.Core.winmd -out tests\LottieRuntime.Tests\bin\winui3-projection
+msbuild tests\LottieRuntime.Tests\WinUI3PackageTests.vcxproj /m:1 /p:Platform=x64 /p:Configuration=Debug /p:LottieRuntimePackageRoot=C:\packages\lottie-native /p:ProjectionHeaders="%CD%\tests\LottieRuntime.Tests\bin\winui3-projection"
+```
+
+The test verifies compilation and linking. Execution and rendering require a
+Windows App SDK host with runtime/bootstrap initialization.
+
+### JSON build regression tests
+
+The SDK-style consumer tests the package's C# auto-import, generation for two
+JSON inputs, incremental builds, missing-output recovery, UAP fallback changes,
+failed generation, and clean. Pack the native package and LottieGen, then run
+from the repository root with the native package's version:
+
+```powershell
+dotnet restore .\tests\LottieRuntime.Tests\JsonBuildTests.csproj -p:LottieNativePackageVersion=VERSION -p:RestoreAdditionalProjectSources=C:\packages
+.\tests\LottieRuntime.Tests\RunJsonBuildTests.ps1 -LottieNativePackageVersion VERSION -LottieGenToolPath .\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe
+```
+
+`C:\packages` contains the packed native package. The runner uses restored
+dependencies and leaves the consumer built with WinUI 3 output.
+
 ### Package layout and private FlatBuffers versions
 
-The `LottieGen` NuGet package contains `LottieRuntime\lottie_comp.fbs`, the native
-`.cpp` files under `LottieRuntime`, and all headers under `inc\lottiecomp`:
+`CommunityToolkit.WinUI.Lottie.Native` contains `schema\lottie_comp.fbs`, the native
+`.cpp` files under `src`, and all headers under `inc\lottiecomp`:
 `LottieRuntime.h`, `LottieVisualSource.h`, `Generated\lottie_comp_generated.h`,
 and `flatbuffers\*.h`. The port's upstream license is included as
-`LottieRuntime\flatbuffers.LICENSE.txt`. Add `inc\lottiecomp` to the compiler's
-include paths when using the packaged reader.
+`licenses\flatbuffers.LICENSE.txt`. Its
+`build\native\CommunityToolkit.WinUI.Lottie.Native.targets` supplies the include
+path and source files.
 
 To use a private FlatBuffers version, regenerate the binding with that version's
 `flatc.exe` and compile against its matching headers. From the extracted package
 root:
 
 ```powershell
-& C:\deps\flatbuffers\flatc.exe --cpp --scoped-enums -o .\inc\lottiecomp\Generated .\LottieRuntime\lottie_comp.fbs
+& C:\deps\flatbuffers\flatc.exe --cpp --scoped-enums -o .\inc\lottiecomp\Generated .\schema\lottie_comp.fbs
 ```
 
 Put the private FlatBuffers include directory before `inc\lottiecomp` in the
@@ -370,3 +553,17 @@ mkdir tests\LottieRuntime.Tests\bin\vst
 cl /nologo /std:c++20 /EHsc /W4 /WX /bigobj /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DLOTTIE_RUNTIME_WINUI2 /Itests\LottieRuntime.Tests\bin\mux /Ivcpkg_installed\x64-windows\include /Isource\LottieRuntime tests\LottieRuntime.Tests\VisualSourceTests.cpp source\LottieRuntime\LottieRuntime.cpp /Fotests\LottieRuntime.Tests\bin\vst\ /Fetests\LottieRuntime.Tests\bin\VisualSourceTests.exe /link /MANIFEST:EMBED /MANIFESTINPUT:tests\LottieRuntime.Tests\MetadataTests.manifest CoreMessaging.lib d2d1.lib dxguid.lib ole32.lib shcore.lib shlwapi.lib windowsapp.lib
 tests\LottieRuntime.Tests\bin\VisualSourceTests.exe Animation.lcomp
 ```
+
+### Blur regression corpus
+
+After building LottieGen and both native harnesses above, run:
+
+```powershell
+.\tests\LottieRuntime.Tests\RunBlurTests.ps1 -LottieGen .\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe
+```
+
+The runner translates the checked-in
+[`MinimalBlur.json`](../../tests/Assets/README.md) fixture and loads every generated
+UAP variant through both harnesses. The metadata harness requires a serialized
+Gaussian blur in variants targeting UAP 8 or later and requires at least one
+blur-bearing variant. Effect realization exercises all Direct2D blur properties.

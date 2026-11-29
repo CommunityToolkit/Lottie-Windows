@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IsPackable>false</IsPackable>
+    <LottieGenWinUIVersion>3.0</LottieGenWinUIVersion>
+    <LottieGenStrict>true</LottieGenStrict>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.WinUI.Lottie.Native" Version="$(LottieNativePackageVersion)" PrivateAssets="all" />
+    <LottieAnimation Include="..\Assets\MinimalBlur.json" />
+    <LottieAnimation Include="..\..\LottieSamples\Assets\LightBulb.json" />
+  </ItemGroup>
+</Project>

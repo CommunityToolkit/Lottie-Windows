@@ -43,6 +43,10 @@ foreach ($path in @(
     (Join-Path $cppOut "lottie_comp_generated.h")
 )) {
     $contents = [IO.File]::ReadAllText($path)
+    if ([IO.Path]::GetExtension($path) -eq ".cs") {
+        # flatc 25.2.10 ignores the private attribute on generated verifier classes.
+        $contents = $contents -creplace '(?m)^static public class (\w+Verify)\b', 'static internal class $1'
+    }
     [IO.File]::WriteAllText($path, ($contents -replace '\r?\n', "`r`n"), [Text.UTF8Encoding]::new($false))
 }
 

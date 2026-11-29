@@ -26,6 +26,7 @@ namespace CommunityToolkit::WinUI2::Lottie
     // present, or of the lowest variant when none is present so that the source still
     // has metadata and TryCreateAnimatedVisual returns null. The resource is read from
     // the module containing moduleAddress and lives as long as that module.
+    // WinUI 3 selects the highest variant without checking the OS contract.
     //
     // Throws winrt::hresult_error if there are no variants or the resource is missing or
     // empty, and winrt::hresult_invalid_argument if the buffer is not a verified
@@ -58,6 +59,7 @@ namespace CommunityToolkit::WinUI2::Lottie
 
         // When true, TryCreateAnimatedVisual returns null and reports the error message
         // through diagnostics if loading fails. When false, the error propagates.
+        // An unavailable WinUI 2 API contract always returns null with diagnostics.
         bool ReportLoadErrors = false;
 
         // For animations with images: return null from TryCreateAnimatedVisual until

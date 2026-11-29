@@ -30,17 +30,17 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema;
 // Value types.
 // ---------------------------------------------------------------------------
 
-struct Vec2 { x: float; y: float; }
-struct Vec3 { x: float; y: float; z: float; }
-struct Vec4 { x: float; y: float; z: float; w: float; }
-struct Mat3x2 { m11: float; m12: float; m21: float; m22: float; m31: float; m32: float; }
-struct Mat4x4 {
+struct Vec2 (private) { x: float; y: float; }
+struct Vec3 (private) { x: float; y: float; z: float; }
+struct Vec4 (private) { x: float; y: float; z: float; w: float; }
+struct Mat3x2 (private) { m11: float; m12: float; m21: float; m22: float; m31: float; m32: float; }
+struct Mat4x4 (private) {
   m11: float; m12: float; m13: float; m14: float;
   m21: float; m22: float; m23: float; m24: float;
   m31: float; m32: float; m33: float; m34: float;
   m41: float; m42: float; m43: float; m44: float;
 }
-struct Color { a: ubyte; r: ubyte; g: ubyte; b: ubyte; }
+struct Color (private) { a: ubyte; r: ubyte; g: ubyte; b: ubyte; }
 
 // ---------------------------------------------------------------------------
 // Enums. Values match the corresponding WinCompData enums.
@@ -49,7 +49,7 @@ struct Color { a: ubyte; r: ubyte; g: ubyte; b: ubyte; }
 // Identifies the node vector that an object reference points into.
 // An object reference is packed into a uint as (category << 28) | index.
 // The value 0xFFFFFFFF means "no reference".
-enum ObjectCategory : ubyte {
+enum ObjectCategory : ubyte (private) {
   Visual = 0,
   Shape = 1,
   Geometry = 2,
@@ -66,17 +66,17 @@ enum ObjectCategory : ubyte {
   ViewBox = 13,
 }
 
-enum VisualKind : ubyte { Container = 0, Sprite = 1, Shape = 2, Layer = 3 }
-enum ShapeKind : ubyte { Container = 0, Sprite = 1 }
-enum GeometryKind : ubyte { Path = 0, Rectangle = 1, RoundedRectangle = 2, Ellipse = 3 }
-enum BrushKind : ubyte { Color = 0, LinearGradient = 1, RadialGradient = 2, Surface = 3, Mask = 4, Effect = 5 }
-enum ClipKind : ubyte { Inset = 0, Geometric = 1 }
-enum ShadowKind : ubyte { Drop = 0 }
-enum SurfaceKind : ubyte { VisualSurface = 0, LoadedImageFromUri = 1, LoadedImageFromStream = 2 }
-enum EffectKind : ubyte { Composite = 0, GaussianBlur = 1 }
-enum EasingKind : ubyte { Linear = 0, CubicBezier = 1, Step = 2 }
+enum VisualKind : ubyte (private) { Container = 0, Sprite = 1, Shape = 2, Layer = 3 }
+enum ShapeKind : ubyte (private) { Container = 0, Sprite = 1 }
+enum GeometryKind : ubyte (private) { Path = 0, Rectangle = 1, RoundedRectangle = 2, Ellipse = 3 }
+enum BrushKind : ubyte (private) { Color = 0, LinearGradient = 1, RadialGradient = 2, Surface = 3, Mask = 4, Effect = 5 }
+enum ClipKind : ubyte (private) { Inset = 0, Geometric = 1 }
+enum ShadowKind : ubyte (private) { Drop = 0 }
+enum SurfaceKind : ubyte (private) { VisualSurface = 0, LoadedImageFromUri = 1, LoadedImageFromStream = 2 }
+enum EffectKind : ubyte (private) { Composite = 0, GaussianBlur = 1 }
+enum EasingKind : ubyte (private) { Linear = 0, CubicBezier = 1, Step = 2 }
 
-enum AnimationKind : ubyte {
+enum AnimationKind : ubyte (private) {
   Scalar = 0,
   Vector2 = 1,
   Vector3 = 2,
@@ -87,9 +87,9 @@ enum AnimationKind : ubyte {
   Expression = 7,
 }
 
-enum KeyFrameKind : ubyte { Value = 0, Expression = 1 }
+enum KeyFrameKind : ubyte (private) { Value = 0, Expression = 1 }
 
-enum CanvasGeometryKind : ubyte {
+enum CanvasGeometryKind : ubyte (private) {
   Combination = 0,
   Ellipse = 1,
   Group = 2,
@@ -100,7 +100,7 @@ enum CanvasGeometryKind : ubyte {
 
 // Opcodes of the flattened CanvasPathBuilder command stream. Each opcode
 // consumes a fixed number of floats from the operand vector.
-enum PathOp : ubyte {
+enum PathOp : ubyte (private) {
   BeginFigure = 0,    // 2 operands: x, y
   EndFigure = 1,      // 1 operand: CanvasFigureLoop as a float
   AddLine = 2,        // 2 operands: x, y
@@ -108,7 +108,7 @@ enum PathOp : ubyte {
 }
 
 // Mirrors WinCompData.MetaData.PropertySetValueType.
-enum PropertyValueType : ubyte {
+enum PropertyValueType : ubyte (private) {
   None = 0,
   Color = 1,
   Scalar = 2,
@@ -122,14 +122,14 @@ enum PropertyValueType : ubyte {
 // ---------------------------------------------------------------------------
 
 // An animation bound to a property of an object.
-table Animator {
+table Animator (private) {
   property: uint;    // string index of the animated property name
   animation: uint;   // index into LottieComposition.animations
   controller: uint = 0xFFFFFFFF; // index into LottieComposition.controllers
 }
 
 // State common to every CompositionObject. Omitted when empty.
-table CompObj {
+table CompObj (private) {
   comment: uint = 0xFFFFFFFF;    // string index
   animators: [Animator];
 
@@ -139,7 +139,7 @@ table CompObj {
 }
 
 // A named value in a CompositionPropertySet.
-table PropertyValue {
+table PropertyValue (private) {
   name: uint;                    // string index
   type: PropertyValueType;
   scalar: float;
@@ -148,18 +148,18 @@ table PropertyValue {
 }
 
 // A named reference parameter of a CompositionAnimation.
-table ReferenceParameter {
+table ReferenceParameter (private) {
   name: uint;                    // string index
   target: uint;                  // packed object reference
 }
 
 // A named source of a CompositionEffectBrush.
-table SourceParameter {
+table SourceParameter (private) {
   name: uint;                    // string index
   brush: uint;                   // index into LottieComposition.brushes
 }
 
-table KeyFrame {
+table KeyFrame (private) {
   progress: float;
   easing: uint = 0xFFFFFFFF;     // index into LottieComposition.easings
   kind: KeyFrameKind;
@@ -174,7 +174,7 @@ table KeyFrame {
 // Node tables.
 // ---------------------------------------------------------------------------
 
-table Visual {
+table Visual (private) {
   base: CompObj;
   kind: VisualKind;
 
@@ -205,7 +205,7 @@ table Visual {
   shadow: uint = 0xFFFFFFFF;
 }
 
-table Shape {
+table Shape (private) {
   base: CompObj;
   kind: ShapeKind;
 
@@ -234,7 +234,7 @@ table Shape {
   stroke_thickness: float = null;
 }
 
-table Geometry {
+table Geometry (private) {
   base: CompObj;
   kind: GeometryKind;
 
@@ -258,7 +258,7 @@ table Geometry {
   radius: Vec2;
 }
 
-table Brush {
+table Brush (private) {
   base: CompObj;
   kind: BrushKind;
 
@@ -298,18 +298,18 @@ table Brush {
   source_parameters: [SourceParameter];
 }
 
-table GradientStop {
+table GradientStop (private) {
   base: CompObj;
   color: Color;
   offset: float;
 }
 
-table ViewBox {
+table ViewBox (private) {
   base: CompObj;
   size: Vec2;
 }
 
-table Clip {
+table Clip (private) {
   base: CompObj;
   kind: ClipKind;
 
@@ -327,7 +327,7 @@ table Clip {
   geometry: uint = 0xFFFFFFFF;
 }
 
-table Shadow {
+table Shadow (private) {
   base: CompObj;
   kind: ShadowKind;
 
@@ -340,7 +340,7 @@ table Shadow {
   source_policy: ubyte = null;
 }
 
-table Surface {
+table Surface (private) {
   base: CompObj;
   kind: SurfaceKind;
 
@@ -356,7 +356,7 @@ table Surface {
   bytes: [ubyte];
 }
 
-table Effect {
+table Effect (private) {
   base: CompObj;
   kind: EffectKind;
 
@@ -370,7 +370,7 @@ table Effect {
   blur_amount: float;
 }
 
-table Easing {
+table Easing (private) {
   base: CompObj;
   kind: EasingKind;
 
@@ -386,7 +386,7 @@ table Easing {
   is_final_step_single_frame: bool = null;
 }
 
-table Animation {
+table Animation (private) {
   base: CompObj;
   kind: AnimationKind;
   target: uint = 0xFFFFFFFF;     // string index
@@ -403,7 +403,7 @@ table Animation {
   interpolation_color_space: ubyte = null;
 }
 
-table PropertySet {
+table PropertySet (private) {
   base: CompObj;
 
   // The object that owns this property set, or 0xFFFFFFFF if the property set
@@ -412,7 +412,7 @@ table PropertySet {
   values: [PropertyValue];
 }
 
-table Controller {
+table Controller (private) {
   base: CompObj;
 
   // The object and property that this controller controls. Absent for a
@@ -427,7 +427,7 @@ table Controller {
 // Metadata.
 // ---------------------------------------------------------------------------
 
-table PropertyBinding {
+table PropertyBinding (private) {
   name: uint;                    // string index of the binding name
   display_name: uint;            // string index
   actual_type: PropertyValueType;
@@ -437,13 +437,13 @@ table PropertyBinding {
   default_color: Color;
 }
 
-table Marker {
+table Marker (private) {
   name: uint;                    // string index
   progress: float;               // start of the marker, 0..1
   duration_progress: float;      // duration of the marker, 0..1
 }
 
-table Metadata {
+table Metadata (private) {
   name: uint = 0xFFFFFFFF;       // string index of the composition name
   width: float;
   height: float;
@@ -460,7 +460,7 @@ table Metadata {
 // Root.
 // ---------------------------------------------------------------------------
 
-table LottieComposition {
+table LottieComposition (private) {
   schema_version: ushort;
   required_uap_version: ushort;
   metadata: Metadata;
@@ -490,7 +490,7 @@ table LottieComposition {
   custom_controllers: [uint];
 }
 
-table CanvasGeometry {
+table CanvasGeometry (private) {
   kind: CanvasGeometryKind;
 
   // Combination.

@@ -13,6 +13,7 @@
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -36,6 +37,8 @@ namespace
         bool ReferenceOwnerProperties = false;
         bool Image = false;
         bool VisualSurface = false;
+        bool ControllerCycle = false;
+        bool ChildCycle = false;
         uint32_t Theme = 0;
         uint32_t ThemeOwner = NullIndex;
         uint32_t Name = 0;
@@ -95,7 +98,8 @@ namespace
         auto const sets = builder.CreateVector(std::vector{ theme, progress });
 
         auto const reference = Fb::CreateReferenceParameter(
-            builder, 3, (static_cast<uint32_t>(Fb::ObjectCategory::PropertySet) << CategoryShift) |
+            builder, 3, (static_cast<uint32_t>(options.ControllerCycle ?
+                Fb::ObjectCategory::Controller : Fb::ObjectCategory::PropertySet) << CategoryShift) |
                 (options.ReferenceOwnerProperties ? 1u : 0u));
         auto const references = builder.CreateVector(std::vector{ reference });
         auto const animation = Fb::CreateAnimation(
@@ -113,7 +117,7 @@ namespace
             childBuilder.add_brush(0);
         }
         auto const child = childBuilder.Finish();
-        auto const children = builder.CreateVector(std::vector<uint32_t>{ 1 });
+        auto const children = builder.CreateVector(std::vector<uint32_t>{ options.ChildCycle ? 0u : 1u });
         auto const visualBase = Fb::CreateCompObj(
             builder, NullIndex, options.ReferenceTheme && !options.ReferenceOwnerProperties ? animators : 0, 1);
         Fb::VisualBuilder visualBuilder(builder);
@@ -123,12 +127,15 @@ namespace
             visualBuilder.add_kind(Fb::VisualKind::Sprite);
             visualBuilder.add_brush(0);
         }
-        if (options.ReferenceOwnerProperties)
+        if (options.ReferenceOwnerProperties || options.ChildCycle)
         {
             visualBuilder.add_children(children);
         }
         auto const visual = visualBuilder.Finish();
         auto const visuals = builder.CreateVector(std::vector{ visual, child });
+        auto const controller = Fb::CreateController(
+            builder, 0, static_cast<uint32_t>(Fb::ObjectCategory::Controller) << CategoryShift, 2);
+        auto const controllers = builder.CreateVector(std::vector{ controller });
 
         auto const marker = Fb::CreateMarker(
             builder, options.MarkerName, options.Progress, options.DurationProgress);
@@ -150,6 +157,7 @@ namespace
         root.add_animations(animations);
         root.add_surfaces(surfaces);
         root.add_brushes(brushes);
+        root.add_controllers(controllers);
         if (options.Metadata)
         {
             root.add_metadata(metadata);
@@ -173,6 +181,65 @@ namespace
             return;
         }
         throw std::runtime_error("Malformed input was not rejected with E_INVALIDARG.");
+    }
+
+    void TestBrushes(Compositor const& compositor)
+    {
+        for (auto depth : { 1u, MaximumTraversalDepth + 1 })
+        {
+            flatbuffers::FlatBufferBuilder builder;
+            auto const strings = builder.CreateVector(std::vector{ builder.CreateString("Source") });
+            auto const sources = builder.CreateVector(std::vector<uint32_t>{ 0 });
+            auto const effect = Fb::CreateEffect(builder, 0, Fb::EffectKind::GaussianBlur, sources, 0, 4);
+            auto const effects = builder.CreateVector(std::vector{ effect });
+            auto const parameter = Fb::CreateSourceParameter(builder, 0, 1);
+            auto const parameters = builder.CreateVector(std::vector{ parameter });
+            Fb::BrushBuilder effectBrush(builder);
+            effectBrush.add_kind(Fb::BrushKind::Effect);
+            effectBrush.add_effect(0);
+            effectBrush.add_source_parameters(parameters);
+            std::vector<flatbuffers::Offset<Fb::Brush>> brushes{ effectBrush.Finish() };
+            for (uint32_t i = 1; i < depth; ++i)
+            {
+                Fb::BrushBuilder mask(builder);
+                mask.add_kind(Fb::BrushKind::Mask);
+                mask.add_source(i + 1);
+                brushes.push_back(mask.Finish());
+            }
+            Fb::Color const color{ 255, 0, 0, 255 };
+            brushes.push_back(Fb::CreateBrush(builder, 0, Fb::BrushKind::Color, &color));
+            auto const brushVector = builder.CreateVector(brushes);
+            Fb::VisualBuilder visual(builder);
+            visual.add_kind(Fb::VisualKind::Sprite);
+            visual.add_brush(0);
+            auto const visuals = builder.CreateVector(std::vector{ visual.Finish() });
+            Fb::LottieCompositionBuilder root(builder);
+            root.add_schema_version(1);
+            root.add_root_visual(0);
+            root.add_visuals(visuals);
+            root.add_brushes(brushVector);
+            root.add_effects(effects);
+            root.add_strings(strings);
+            Fb::FinishLottieCompositionBuffer(builder, root.Finish());
+            auto const* first = reinterpret_cast<std::byte const*>(builder.GetBufferPointer());
+            std::vector<std::byte> bytes{ first, first + builder.GetSize() };
+            if (depth == 1)
+            {
+                Interpreter interpreter(compositor, VerifyComposition(bytes));
+                Require(interpreter.Run().as<SpriteVisual>().Brush().as<CompositionEffectBrush>() != nullptr);
+            }
+            else
+            {
+                try
+                {
+                    Runtime::LoadComposition(compositor, bytes);
+                    throw std::runtime_error("Excessive brush nesting was accepted.");
+                }
+                catch (winrt::hresult_invalid_argument const&)
+                {
+                }
+            }
+        }
     }
 
     // Every recorded animation is a keyframe animation, which always has a controller
@@ -208,6 +275,7 @@ namespace
 
     void Test(Compositor const& compositor)
     {
+        TestBrushes(compositor);
         auto bytes = Buffer();
         auto loaded = Runtime::LoadCompositionWithMetadata(compositor, bytes);
         Require(loaded.Root != nullptr);
@@ -344,6 +412,12 @@ namespace
         options = {}; options.Theme = 99; Invalid(compositor, Buffer(options));
         options = {}; options.Theme = 1; Invalid(compositor, Buffer(options));
         options = {}; options.ThemeOwner = 0; Invalid(compositor, Buffer(options));
+        options = {};
+        options.ThemeOwner = static_cast<uint32_t>(Fb::ObjectCategory::PropertySet) << CategoryShift;
+        options.Theme = NullIndex;
+        Invalid(compositor, Buffer(options));
+        options = {}; options.ControllerCycle = true; Invalid(compositor, Buffer(options));
+        options = {}; options.ChildCycle = true; Invalid(compositor, Buffer(options));
         options = {}; options.Name = 99; Invalid(compositor, Buffer(options));
         for (auto bad : { 99u, NullIndex })
         {
@@ -390,11 +464,13 @@ int wmain(int argc, wchar_t** argv)
             winrt::Windows::UI::Xaml::Controls::Grid host;
             auto compositor = winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(host).Compositor();
             bool const legacy = argc > 1 && std::wstring_view(argv[1]) == L"--legacy";
+            bool const requireBlur = argc > 1 && std::wstring_view(argv[1]) == L"--require-blur";
+            bool foundBlur = false;
             if (!legacy)
             {
                 Test(compositor);
             }
-            for (int i = legacy ? 2 : 1; i < argc; ++i)
+            for (int i = legacy || requireBlur ? 2 : 1; i < argc; ++i)
             {
                 std::ifstream file(argv[i], std::ios::binary | std::ios::ate);
                 Require(file.good());
@@ -411,7 +487,17 @@ int wmain(int argc, wchar_t** argv)
                 }
                 auto loaded = Runtime::LoadCompositionWithMetadata(compositor, bytes);
                 Require(loaded.Root != nullptr);
-                auto const* metadata = VerifyComposition(bytes).metadata();
+                auto const& composition = VerifyComposition(bytes);
+                if (requireBlur)
+                {
+                    auto const* effects = composition.effects();
+                    auto const hasBlur = effects != nullptr && std::any_of(
+                        effects->begin(), effects->end(),
+                        [](auto effect) { return effect->kind() == Fb::EffectKind::GaussianBlur; });
+                    Require(composition.required_uap_version() < 8 || hasBlur);
+                    foundBlur = foundBlur || hasBlur;
+                }
+                auto const* metadata = composition.metadata();
                 Require((loaded.ThemeProperties != nullptr) == (metadata->theming_property_set() != NullIndex));
                 if (!loaded.ImageSurfaces.empty())
                 {
@@ -431,6 +517,7 @@ int wmain(int argc, wchar_t** argv)
                     << L", images=" << loaded.ImageSurfaces.size()
                     << L", restartable animations=" << TestRestart(loaded) << L"\n";
             }
+            Require(!requireBlur || foundBlur);
         }
         queue.ShutdownQueueAsync();
         std::cout << "Metadata tests passed.\n";

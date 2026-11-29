@@ -899,15 +899,7 @@ namespace CommunityToolkit.WinUI.Lottie.LottieGen
             var translationResult = LottieToMultiVersionWinCompTranslator.TryTranslateLottieComposition(
                 lottieComposition: lottieComposition,
                 configuration: configuration,
-                minimumUapVersion:
-                    _options.WinUIVersion.Major < 3 ||
-                    !_options.Languages.Any(
-                        language =>
-                            language == Language.CSharp ||
-                            language == Language.Cx ||
-                            language == Language.Cppwinrt)
-                        ? _minimumUapVersion
-                        : uint.MaxValue);
+                minimumUapVersion: _options.WinUIVersion.Major >= 3 ? uint.MaxValue : _minimumUapVersion);
 
             _translationResults = translationResult.TranslationResults;
             _translationIssues = translationResult.Issues;

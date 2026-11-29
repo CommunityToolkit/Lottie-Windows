@@ -23,6 +23,14 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Tests
     public class RobustnessTests
     {
         [Fact]
+        public void GeneratedSchemaTypesAreInternal()
+        {
+            Assert.DoesNotContain(
+                typeof(CompositionDeserializer).Assembly.GetTypes(),
+                type => type.Namespace == typeof(Schema.LottieComposition).Namespace && type.IsVisible);
+        }
+
+        [Fact]
         public void EmptyBufferIsRejected()
             => Assert.Throws<FlatBufferFormatException>(() => CompositionDeserializer.Deserialize(Array.Empty<byte>()));
 

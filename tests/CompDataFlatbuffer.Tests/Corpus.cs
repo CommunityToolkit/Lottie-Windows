@@ -35,6 +35,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Tests
         /// <returns>A test case per Lottie file.</returns>
         public static IEnumerable<object[]> FileNames()
             => Directory.EnumerateFiles(AssetsFolder, "*.json")
+                .Concat(Directory.EnumerateFiles(RegressionAssetsFolder, "*.json"))
                 .Select(IoPath.GetFileName)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .Select(name => new object[] { name! });
@@ -62,14 +63,22 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Tests
             }
         }
 
+        static string RegressionAssetsFolder
+            => IoPath.GetFullPath(IoPath.Combine(AssetsFolder, "..", "..", "tests", "Assets"));
+
+        internal static string GetFilePath(string fileName)
+            => new[] { AssetsFolder, RegressionAssetsFolder }
+                .Select(folder => IoPath.Combine(folder, fileName))
+                .Single(File.Exists);
+
         /// <summary>
         /// Reads and translates one of the Lottie files.
         /// </summary>
-        /// <param name="fileName">The name of the file within the samples folder.</param>
+        /// <param name="fileName">The name of a sample or regression animation.</param>
         /// <returns>The translated graph and the metadata that accompanies it.</returns>
         public static TranslatedLottie Translate(string fileName)
         {
-            using var stream = File.OpenRead(IoPath.Combine(AssetsFolder, fileName));
+            using var stream = File.OpenRead(GetFilePath(fileName));
 
             var lottie = LottieCompositionReader.ReadLottieCompositionFromJsonStream(
                 stream,

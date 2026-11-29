@@ -1,0 +1,146 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <LottieGenTargetsImported>true</LottieGenTargetsImported>
+    <LottieGenWinUIVersion Condition="'$(LottieGenWinUIVersion)' == '' and '$(LottieRuntimeProjection)' == 'WinUI2'">2.8</LottieGenWinUIVersion>
+    <LottieGenWinUIVersion Condition="'$(LottieGenWinUIVersion)' == ''">3.0</LottieGenWinUIVersion>
+    <LottieGenStrict Condition="'$(LottieGenStrict)' == ''">false</LottieGenStrict>
+  </PropertyGroup>
+
+  <Target Name="_InitializeLottieBuildPaths">
+    <PropertyGroup>
+      <_LottieIntermediatePath>$(IntermediateOutputPath)</_LottieIntermediatePath>
+      <_LottieIntermediatePath Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">$(IntDir)</_LottieIntermediatePath>
+    </PropertyGroup>
+    <Error Condition="'$(_LottieIntermediatePath)' == '' or '$(OutDir)' == ''"
+           Text="LottieAnimation requires IntermediateOutputPath (IntDir for C++) and OutDir." />
+    <PropertyGroup>
+      <_LottieIntermediateRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(_LottieIntermediatePath)', 'Lottie'))</_LottieIntermediateRoot>
+      <_LottieOutputRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutDir)'))</_LottieOutputRoot>
+      <_LottieFileWritesCache>$(_LottieIntermediateRoot)files.txt</_LottieFileWritesCache>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_PrepareLottieAnimations" DependsOnTargets="_InitializeLottieBuildPaths"
+          Condition="'@(LottieAnimation)' != ''">
+    <Error Condition="'$(LottieGenStrict)' != 'true' and '$(LottieGenStrict)' != 'false'"
+           Text="LottieGenStrict must be true or false." />
+    <PropertyGroup Condition="'$(LottieGenToolPath)' == '' and '$(LottieGenToolManifest)' == ''">
+      <_LottieConfigManifestDirectory>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.config\dotnet-tools.json'))</_LottieConfigManifestDirectory>
+      <_LottieRootManifestDirectory>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'dotnet-tools.json'))</_LottieRootManifestDirectory>
+      <LottieGenToolManifest Condition="'$(_LottieConfigManifestDirectory)' != ''">$(_LottieConfigManifestDirectory)\.config\dotnet-tools.json</LottieGenToolManifest>
+      <LottieGenToolManifest Condition="'$(_LottieRootManifestDirectory)' != '' and $(_LottieRootManifestDirectory.Length) &gt; $(_LottieConfigManifestDirectory.Length)">$(_LottieRootManifestDirectory)\dotnet-tools.json</LottieGenToolManifest>
+    </PropertyGroup>
+    <PropertyGroup>
+      <_LottieGenWorkingDirectory>$(MSBuildProjectDirectory)</_LottieGenWorkingDirectory>
+      <_LottieGenCommand>dotnet tool run LottieGen --</_LottieGenCommand>
+      <_LottieGenWorkingDirectory Condition="'$(LottieGenToolPath)' == '' and '$(LottieGenToolManifest)' != ''">$([System.IO.Path]::GetDirectoryName('$(LottieGenToolManifest)'))</_LottieGenWorkingDirectory>
+      <LottieGenToolPath Condition="'$(LottieGenToolPath)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(LottieGenToolPath)'))</LottieGenToolPath>
+      <_LottieGenCommand Condition="'$(LottieGenToolPath)' != ''">&quot;$(LottieGenToolPath)&quot;</_LottieGenCommand>
+      <_LottieGenStrictArgument Condition="'$(LottieGenStrict)' == 'true'">-Strict</_LottieGenStrictArgument>
+    </PropertyGroup>
+    <Error Condition="'$(LottieGenToolPath)' != '' and !Exists('$(LottieGenToolPath)')"
+           Text="LottieGenToolPath does not exist: $(LottieGenToolPath)" />
+    <Error Condition="'$(LottieGenToolPath)' == '' and !Exists('$(LottieGenToolManifest)')"
+           Text="Install and restore LottieGen in a local tool manifest, or set LottieGenToolPath to LottieGen.exe." />
+    <ItemGroup>
+      <_LottieAnimation Include="@(LottieAnimation)">
+        <OutputName Condition="'%(LottieAnimation.OutputName)' == ''">%(LottieAnimation.Filename)</OutputName>
+      </_LottieAnimation>
+    </ItemGroup>
+    <ItemGroup>
+      <_LottieAnimation>
+        <OutputNameFileName>$([System.IO.Path]::GetFileName('%(_LottieAnimation.OutputName)'))</OutputNameFileName>
+        <OutputDirectory>$(_LottieIntermediateRoot)%(_LottieAnimation.OutputName)\</OutputDirectory>
+        <OutputManifest>$(_LottieIntermediateRoot)%(_LottieAnimation.OutputName)\outputs.txt</OutputManifest>
+        <SettingsFile>$(_LottieIntermediateRoot)%(_LottieAnimation.OutputName)\options.txt</SettingsFile>
+      </_LottieAnimation>
+    </ItemGroup>
+    <ItemGroup>
+      <_LottieAnimation>
+        <PreviousOutputs Condition="Exists('%(_LottieAnimation.OutputManifest)')">$([System.IO.File]::ReadAllText('%(_LottieAnimation.OutputManifest)').Trim().Replace('&#xD;&#xA;', ';').Replace('&#xA;', ';'))</PreviousOutputs>
+      </_LottieAnimation>
+    </ItemGroup>
+    <Error Condition="!Exists('%(_LottieAnimation.FullPath)')"
+           Text="Lottie animation does not exist: %(_LottieAnimation.FullPath)" />
+    <Error Condition="'%(_LottieAnimation.OutputName)' == '' or '%(_LottieAnimation.OutputName)' == '.' or '%(_LottieAnimation.OutputName)' == '..' or '%(_LottieAnimation.OutputNameFileName)' != '%(_LottieAnimation.OutputName)'"
+           Text="LottieAnimation OutputName must be a single folder name: %(_LottieAnimation.Identity)" />
+    <RemoveDuplicates Inputs="@(_LottieAnimation->'%(OutputDirectory)')">
+      <Output TaskParameter="Filtered" ItemName="_LottieUniqueDirectories" />
+    </RemoveDuplicates>
+    <Error Condition="'@(_LottieAnimation->Count())' != '@(_LottieUniqueDirectories->Count())'"
+           Text="LottieAnimation output names collide. Set distinct OutputName metadata for animations with the same filename." />
+    <MakeDir Directories="@(_LottieAnimation->'%(OutputDirectory)')" />
+    <WriteLinesToFile File="%(_LottieAnimation.SettingsFile)"
+                      Lines="Tool=$(_LottieGenCommand);Manifest=$(LottieGenToolManifest);WinUI=$(LottieGenWinUIVersion);Strict=$(LottieGenStrict)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="GenerateLottieAnimations" DependsOnTargets="_PrepareLottieAnimations"
+          Condition="'@(LottieAnimation)' != '' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="%(_LottieAnimation.FullPath);%(_LottieAnimation.SettingsFile);$(LottieGenToolPath);$(LottieGenToolManifest)"
+          Outputs="%(_LottieAnimation.OutputManifest);$([MSBuild]::Unescape('%(_LottieAnimation.PreviousOutputs)'))">
+    <ItemGroup>
+      <_LottieCurrentOutputs Remove="@(_LottieCurrentOutputs)" />
+      <_LottieCurrentOutputs Include="%(_LottieAnimation.OutputDirectory)*"
+                            Exclude="%(_LottieAnimation.SettingsFile)" />
+    </ItemGroup>
+    <Delete Files="@(_LottieCurrentOutputs);%(_LottieAnimation.OutputManifest)" />
+    <Exec WorkingDirectory="$(_LottieGenWorkingDirectory)"
+          Command="$(_LottieGenCommand) -InputFile &quot;%(_LottieAnimation.FullPath)&quot; -Language flatbuffer -WinUIVersion &quot;$(LottieGenWinUIVersion)&quot; $(_LottieGenStrictArgument) -OutputFolder &quot;%(_LottieAnimation.OutputDirectory).&quot;" />
+    <ItemGroup>
+      <_LottieCurrentOutputs Remove="@(_LottieCurrentOutputs)" />
+      <_LottieCurrentOutputs Include="%(_LottieAnimation.OutputDirectory)*.lcomp" />
+    </ItemGroup>
+    <Error Condition="'@(_LottieCurrentOutputs)' == ''"
+           Text="LottieGen produced no compositions for %(_LottieAnimation.Identity)." />
+    <WriteLinesToFile File="%(_LottieAnimation.OutputManifest)"
+                      Lines="@(_LottieCurrentOutputs, ';')" Overwrite="true" />
+  </Target>
+
+  <Target Name="CollectLottieCompositions" BeforeTargets="PrepareForBuild"
+          DependsOnTargets="GenerateLottieAnimations"
+          Condition="'@(LottieAnimation)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <LottieComposition Include="%(_LottieAnimation.OutputDirectory)*.lcomp">
+        <OutputName>%(_LottieAnimation.OutputName)</OutputName>
+      </LottieComposition>
+    </ItemGroup>
+    <ItemGroup>
+      <LottieComposition>
+        <TargetPath>Lottie\%(LottieComposition.OutputName)\%(LottieComposition.Filename)%(LottieComposition.Extension)</TargetPath>
+      </LottieComposition>
+    </ItemGroup>
+    <ItemGroup>
+      <_LottieCurrentFileWrites Include="%(_LottieAnimation.OutputDirectory)*" />
+    </ItemGroup>
+    <ItemGroup>
+      <_LottieCurrentFileWrites Include="@(LottieComposition->'$(_LottieOutputRoot)%(TargetPath)')" />
+      <FileWrites Include="@(_LottieCurrentFileWrites);$(_LottieFileWritesCache)" />
+    </ItemGroup>
+    <ReadLinesFromFile File="$(_LottieFileWritesCache)" Condition="Exists('$(_LottieFileWritesCache)')">
+      <Output TaskParameter="Lines" ItemName="_LottiePreviousFileWrites" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_LottieStaleFiles Include="@(_LottiePreviousFileWrites)" Exclude="@(_LottieCurrentFileWrites)" />
+    </ItemGroup>
+    <Delete Files="@(_LottieStaleFiles)" />
+    <WriteLinesToFile File="$(_LottieFileWritesCache)" Lines="@(_LottieCurrentFileWrites)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="CopyLottieCompositions" AfterTargets="Build"
+          DependsOnTargets="CollectLottieCompositions"
+          Condition="'@(LottieAnimation)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="@(LottieComposition)"
+          DestinationFiles="@(LottieComposition->'$(_LottieOutputRoot)%(TargetPath)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="_CleanLottieAnimations" BeforeTargets="CoreClean"
+          DependsOnTargets="_InitializeLottieBuildPaths">
+    <ReadLinesFromFile File="$(_LottieFileWritesCache)" Condition="Exists('$(_LottieFileWritesCache)')">
+      <Output TaskParameter="Lines" ItemName="_LottieCleanFiles" />
+    </ReadLinesFromFile>
+    <Delete Files="@(_LottieCleanFiles);$(_LottieFileWritesCache)" />
+  </Target>
+</Project>
