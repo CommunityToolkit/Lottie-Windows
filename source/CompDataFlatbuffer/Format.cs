@@ -19,10 +19,16 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         /// <summary>
         /// The version of the schema that this code reads and writes. This is stored in
         /// the schema_version field of every buffer. It is incremented for every change
-        /// to lottie_comp.fbs. Only additive changes are permitted, so a reader can load
-        /// any buffer whose schema_version is less than or equal to its own.
+        /// to lottie_comp.fbs. Readers accept newer schemas when min_reader_version
+        /// permits it, ignoring optional fields they do not recognize.
         /// </summary>
-        public const ushort Version = 1;
+        public const ushort Version = 2;
+
+        /// <summary>
+        /// The oldest reader that can safely interpret the serialized graph.
+        /// Additive optional fields do not increase this compatibility floor.
+        /// </summary>
+        public const ushort MinimumReaderVersion = 1;
 
         /// <summary>
         /// The 4 character identifier stored at offset 4 of every buffer. This is the

@@ -47,9 +47,18 @@ output can be diffed and cached.
 ## Versioning
 
 The rules are at the top of `lottie_comp.fbs`. In short: fields may only be added,
-never removed or reordered, and `SCHEMA_VERSION` is bumped when they are. A reader
-refuses a buffer whose version is higher than the one it was built for, because such
-a buffer may carry meaning in fields the reader does not look at.
+never removed or reordered, existing defaults remain unchanged, and the schema
+version is bumped for every addition. `min_reader_version` records the oldest
+reader that can safely interpret the file; it defaults to 1 for older files.
+
+A newer reader accepts older files. An older reader accepts newer schemas when
+their minimum reader version is supported, ignoring unknown optional fields.
+Those optional features are absent from the resulting animation. New node kinds,
+opcodes, or other changes without a safe fallback must raise the minimum reader
+version; unsupported requirements are rejected explicitly.
+
+Readers built before this compatibility check still reject newer schema versions
+and need updating.
 
 ## Regenerating
 

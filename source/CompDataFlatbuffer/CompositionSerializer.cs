@@ -126,6 +126,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             Fb.LottieComposition.StartLottieComposition(builder);
             Fb.LottieComposition.AddSchemaVersion(builder, Format.Version);
+            Fb.LottieComposition.AddMinReaderVersion(builder, Format.MinimumReaderVersion);
             Fb.LottieComposition.AddRequiredUapVersion(builder, requiredUapVersion);
             Fb.LottieComposition.AddMetadata(builder, metadataOffset);
             Fb.LottieComposition.AddRootVisual(builder, graph.GetVisual(root));

@@ -1743,6 +1743,7 @@ internal struct LottieComposition : IFlatbufferObject
   public ArraySegment<byte>? GetCustomControllersBytes() { return __p.__vector_as_arraysegment(44); }
 #endif
   public uint[] GetCustomControllersArray() { return __p.__vector_as_array<uint>(44); }
+  public ushort MinReaderVersion { get { int o = __p.__offset(46); return o != 0 ? __p.bb.GetUshort(o + __p.bb_pos) : (ushort)1; } }
 
   public static Offset<CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.LottieComposition> CreateLottieComposition(FlatBufferBuilder builder,
       ushort schema_version = 0,
@@ -1765,8 +1766,9 @@ internal struct LottieComposition : IFlatbufferObject
       VectorOffset animationsOffset = default(VectorOffset),
       VectorOffset property_setsOffset = default(VectorOffset),
       VectorOffset controllersOffset = default(VectorOffset),
-      VectorOffset custom_controllersOffset = default(VectorOffset)) {
-    builder.StartTable(21);
+      VectorOffset custom_controllersOffset = default(VectorOffset),
+      ushort min_reader_version = 1) {
+    builder.StartTable(22);
     LottieComposition.AddCustomControllers(builder, custom_controllersOffset);
     LottieComposition.AddControllers(builder, controllersOffset);
     LottieComposition.AddPropertySets(builder, property_setsOffset);
@@ -1786,12 +1788,13 @@ internal struct LottieComposition : IFlatbufferObject
     LottieComposition.AddStrings(builder, stringsOffset);
     LottieComposition.AddRootVisual(builder, root_visual);
     LottieComposition.AddMetadata(builder, metadataOffset);
+    LottieComposition.AddMinReaderVersion(builder, min_reader_version);
     LottieComposition.AddRequiredUapVersion(builder, required_uap_version);
     LottieComposition.AddSchemaVersion(builder, schema_version);
     return LottieComposition.EndLottieComposition(builder);
   }
 
-  public static void StartLottieComposition(FlatBufferBuilder builder) { builder.StartTable(21); }
+  public static void StartLottieComposition(FlatBufferBuilder builder) { builder.StartTable(22); }
   public static void AddSchemaVersion(FlatBufferBuilder builder, ushort schemaVersion) { builder.AddUshort(0, schemaVersion, 0); }
   public static void AddRequiredUapVersion(FlatBufferBuilder builder, ushort requiredUapVersion) { builder.AddUshort(1, requiredUapVersion, 0); }
   public static void AddMetadata(FlatBufferBuilder builder, Offset<CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.Metadata> metadataOffset) { builder.AddOffset(2, metadataOffset.Value, 0); }
@@ -1898,6 +1901,7 @@ internal struct LottieComposition : IFlatbufferObject
   public static VectorOffset CreateCustomControllersVectorBlock(FlatBufferBuilder builder, ArraySegment<uint> data) { builder.StartVector(4, data.Count, 4); builder.Add(data); return builder.EndVector(); }
   public static VectorOffset CreateCustomControllersVectorBlock(FlatBufferBuilder builder, IntPtr dataPtr, int sizeInBytes) { builder.StartVector(1, sizeInBytes, 1); builder.Add<uint>(dataPtr, sizeInBytes); return builder.EndVector(); }
   public static void StartCustomControllersVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
+  public static void AddMinReaderVersion(FlatBufferBuilder builder, ushort minReaderVersion) { builder.AddUshort(21, minReaderVersion, 1); }
   public static Offset<CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.LottieComposition> EndLottieComposition(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     return new Offset<CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.LottieComposition>(o);
@@ -1933,6 +1937,7 @@ static internal class LottieCompositionVerify
       && verifier.VerifyVectorOfTables(tablePos, 40 /*PropertySets*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.PropertySetVerify.Verify, false)
       && verifier.VerifyVectorOfTables(tablePos, 42 /*Controllers*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.ControllerVerify.Verify, false)
       && verifier.VerifyVectorOfData(tablePos, 44 /*CustomControllers*/, 4 /*uint*/, false)
+      && verifier.VerifyField(tablePos, 46 /*MinReaderVersion*/, 2 /*ushort*/, 2, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

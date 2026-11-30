@@ -129,10 +129,10 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
                 var root = Fb.LottieComposition.GetRootAsLottieComposition(buffer);
 
-                if (root.SchemaVersion > Format.Version)
+                if (root.MinReaderVersion > Format.Version)
                 {
                     throw new FlatBufferFormatException(
-                        $"Schema version {root.SchemaVersion} is newer than the supported version {Format.Version}.");
+                        $"The composition requires reader version {root.MinReaderVersion}; this reader supports version {Format.Version}.");
                 }
 
                 var deserializer = new CompositionDeserializer(root);

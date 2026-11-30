@@ -21,8 +21,10 @@
 // ----------------
 // Changes MUST be additive: new fields are appended to the end of a table, and
 // new enum values are appended to the end of an enum. SCHEMA_VERSION is bumped
-// for every additive change; readers reject buffers whose schema_version is
-// greater than the version they were built against.
+// for every additive change. Readers check min_reader_version, not schema_version,
+// so unknown optional fields can be ignored with degraded behavior. Increase the
+// minimum only when ignoring a change would prevent safe interpretation (including
+// new node kinds or opcodes without a fallback). Existing defaults never change.
 
 namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema;
 
@@ -488,6 +490,9 @@ table LottieComposition (private) {
   // Indices into controllers of the custom animation controllers, in the order
   // that a host should expose them.
   custom_controllers: [uint];
+
+  // Old buffers omit this field and require the original version 1 reader.
+  min_reader_version: ushort = 1;
 }
 
 table CanvasGeometry (private) {

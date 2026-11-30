@@ -92,9 +92,8 @@ namespace
     // field that can hold an index.
     constexpr uint32_t NullIndex = 0xFFFFFFFFu;
 
-    // The schema version this build understands. A buffer that declares a higher
-    // version is rejected, because it may use fields that are not read here.
-    constexpr uint16_t SupportedSchemaVersion = 1;
+    // Unknown optional fields are ignored; only the required reader version gates loading.
+    constexpr uint16_t SupportedReaderVersion = 2;
 
     // Recursive composition graphs are invalid. Limit nesting even for acyclic
     // graphs so a small malicious buffer cannot exhaust the native stack.
@@ -2418,9 +2417,7 @@ namespace
         auto const* root = Fb::GetLottieComposition(buffer.data());
         Check(root != nullptr);
 
-        // A newer schema may store things in fields this build does not read, so a
-        // buffer that declares one is refused rather than silently misinterpreted.
-        if (root->schema_version() > SupportedSchemaVersion)
+        if (root->min_reader_version() > SupportedReaderVersion)
         {
             ThrowUnsupported();
         }

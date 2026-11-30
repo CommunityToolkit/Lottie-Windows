@@ -54,6 +54,8 @@ namespace
         float DurationProgress = 0.5f;
         float DefaultScalar = 0.75f;
         uint16_t SchemaVersion = 1;
+        std::optional<uint16_t> MinimumReaderVersion;
+        bool UnknownField = false;
     };
 
     std::vector<std::byte> Buffer(Options const& options = {})
@@ -150,6 +152,14 @@ namespace
 
         Fb::LottieCompositionBuilder root(builder);
         root.add_schema_version(options.SchemaVersion);
+        if (options.MinimumReaderVersion)
+        {
+            root.add_min_reader_version(*options.MinimumReaderVersion);
+        }
+        if (options.UnknownField)
+        {
+            builder.AddElement<float>(Fb::LottieComposition::VT_MIN_READER_VERSION + 2, 0.5f, 0);
+        }
         root.add_root_visual(0);
         root.add_strings(stringsVector);
         root.add_visuals(visuals);
@@ -438,11 +448,31 @@ namespace
         Invalid(compositor, bytes);
         Invalid(compositor, {});
 
-        options = {}; options.SchemaVersion = 2;
+        for (auto version : { uint16_t{ 1 }, SupportedReaderVersion, uint16_t{ SupportedReaderVersion + 1 } })
+        {
+            options = {};
+            options.SchemaVersion = version;
+            if (version >= SupportedReaderVersion)
+            {
+                options.MinimumReaderVersion = SupportedReaderVersion;
+            }
+            options.UnknownField = version > SupportedReaderVersion;
+            bytes = Buffer(options);
+            Require(Runtime::LoadComposition(compositor, bytes) != nullptr);
+            loaded = Runtime::LoadCompositionWithMetadata(compositor, bytes);
+            Require(loaded.Size.x == 64 && loaded.Size.y == 32 && loaded.Duration.count() == 12345678);
+        }
+
+        options.Name = 99;
+        Invalid(compositor, Buffer(options));
+
+        options = {};
+        options.SchemaVersion = SupportedReaderVersion + 1;
+        options.MinimumReaderVersion = uint16_t{ SupportedReaderVersion + 1 };
         try
         {
             Runtime::LoadCompositionWithMetadata(compositor, Buffer(options));
-            throw std::runtime_error("Unsupported schema was not rejected.");
+            throw std::runtime_error("Unsupported minimum reader version was not rejected.");
         }
         catch (winrt::hresult_not_implemented const&)
         {

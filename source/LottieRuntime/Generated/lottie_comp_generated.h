@@ -3692,7 +3692,8 @@ struct LottieComposition FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table 
     VT_ANIMATIONS = 38,
     VT_PROPERTY_SETS = 40,
     VT_CONTROLLERS = 42,
-    VT_CUSTOM_CONTROLLERS = 44
+    VT_CUSTOM_CONTROLLERS = 44,
+    VT_MIN_READER_VERSION = 46
   };
   uint16_t schema_version() const {
     return GetField<uint16_t>(VT_SCHEMA_VERSION, 0);
@@ -3757,6 +3758,9 @@ struct LottieComposition FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table 
   const ::flatbuffers::Vector<uint32_t> *custom_controllers() const {
     return GetPointer<const ::flatbuffers::Vector<uint32_t> *>(VT_CUSTOM_CONTROLLERS);
   }
+  uint16_t min_reader_version() const {
+    return GetField<uint16_t>(VT_MIN_READER_VERSION, 1);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint16_t>(verifier, VT_SCHEMA_VERSION, 2) &&
@@ -3814,6 +3818,7 @@ struct LottieComposition FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table 
            verifier.VerifyVectorOfTables(controllers()) &&
            VerifyOffset(verifier, VT_CUSTOM_CONTROLLERS) &&
            verifier.VerifyVector(custom_controllers()) &&
+           VerifyField<uint16_t>(verifier, VT_MIN_READER_VERSION, 2) &&
            verifier.EndTable();
   }
 };
@@ -3885,6 +3890,9 @@ struct LottieCompositionBuilder {
   void add_custom_controllers(::flatbuffers::Offset<::flatbuffers::Vector<uint32_t>> custom_controllers) {
     fbb_.AddOffset(LottieComposition::VT_CUSTOM_CONTROLLERS, custom_controllers);
   }
+  void add_min_reader_version(uint16_t min_reader_version) {
+    fbb_.AddElement<uint16_t>(LottieComposition::VT_MIN_READER_VERSION, min_reader_version, 1);
+  }
   explicit LottieCompositionBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -3918,7 +3926,8 @@ inline ::flatbuffers::Offset<LottieComposition> CreateLottieComposition(
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Animation>>> animations = 0,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::PropertySet>>> property_sets = 0,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Controller>>> controllers = 0,
-    ::flatbuffers::Offset<::flatbuffers::Vector<uint32_t>> custom_controllers = 0) {
+    ::flatbuffers::Offset<::flatbuffers::Vector<uint32_t>> custom_controllers = 0,
+    uint16_t min_reader_version = 1) {
   LottieCompositionBuilder builder_(_fbb);
   builder_.add_custom_controllers(custom_controllers);
   builder_.add_controllers(controllers);
@@ -3939,6 +3948,7 @@ inline ::flatbuffers::Offset<LottieComposition> CreateLottieComposition(
   builder_.add_strings(strings);
   builder_.add_root_visual(root_visual);
   builder_.add_metadata(metadata);
+  builder_.add_min_reader_version(min_reader_version);
   builder_.add_required_uap_version(required_uap_version);
   builder_.add_schema_version(schema_version);
   return builder_.Finish();
@@ -3966,7 +3976,8 @@ inline ::flatbuffers::Offset<LottieComposition> CreateLottieCompositionDirect(
     const std::vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Animation>> *animations = nullptr,
     const std::vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::PropertySet>> *property_sets = nullptr,
     const std::vector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Controller>> *controllers = nullptr,
-    const std::vector<uint32_t> *custom_controllers = nullptr) {
+    const std::vector<uint32_t> *custom_controllers = nullptr,
+    uint16_t min_reader_version = 1) {
   auto strings__ = strings ? _fbb.CreateVector<::flatbuffers::Offset<::flatbuffers::String>>(*strings) : 0;
   auto visuals__ = visuals ? _fbb.CreateVector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Visual>>(*visuals) : 0;
   auto shapes__ = shapes ? _fbb.CreateVector<::flatbuffers::Offset<CommunityToolkit::WinUI::Lottie::CompDataFlatbuffer::Schema::Shape>>(*shapes) : 0;
@@ -4006,7 +4017,8 @@ inline ::flatbuffers::Offset<LottieComposition> CreateLottieCompositionDirect(
       animations__,
       property_sets__,
       controllers__,
-      custom_controllers__);
+      custom_controllers__,
+      min_reader_version);
 }
 
 struct CanvasGeometry FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

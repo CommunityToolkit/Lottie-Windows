@@ -68,6 +68,14 @@ The consumer selects the file matching its Composition API contract. The data is
 not tied to either projection: the same variant can be read by the WinUI 2 or
 WinUI 3 builder when that projection provides the APIs required by the variant.
 
+### Format compatibility
+
+The reader checks the file's `min_reader_version` independently of its schema
+version. Newer readers load older files. Older readers load newer schemas with a
+supported minimum reader version and ignore unknown optional fields, losing only
+those optional features. A file requiring unsupported interpretation rules is
+rejected explicitly. See the [schema versioning rules](../LottieFlatbuffer/README.md#versioning).
+
 ### Generating JSON assets during a build
 
 The native package's build targets support a `LottieAnimation` item in
