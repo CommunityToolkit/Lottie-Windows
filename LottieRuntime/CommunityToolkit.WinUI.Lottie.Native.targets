@@ -1,0 +1,39 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <_LottieRuntimePackageRoot>$(MSBuildThisFileDirectory)..\..\</_LottieRuntimePackageRoot>
+    <LottieRuntimeIncludeVisualSource Condition="'$(LottieRuntimeIncludeVisualSource)' == ''">true</LottieRuntimeIncludeVisualSource>
+    <_LottieRuntimeProjectionDefinition Condition="'$(LottieRuntimeProjection)' == 'WinUI2'">LOTTIE_RUNTIME_WINUI2</_LottieRuntimeProjectionDefinition>
+    <_LottieRuntimeProjectionDefinition Condition="'$(LottieRuntimeProjection)' == 'WinUI3'">LOTTIE_RUNTIME_WINUI3</_LottieRuntimeProjectionDefinition>
+  </PropertyGroup>
+  <Import Project="..\..\tools\LottieGen.targets" Condition="'$(LottieGenTargetsImported)' != 'true'" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(_LottieRuntimePackageRoot)inc\lottiecomp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(_LottieRuntimeProjectionDefinition);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d2d1.lib;dxguid.lib;shcore.lib;shlwapi.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="$(_LottieRuntimePackageRoot)src\LottieRuntime.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+    </ClCompile>
+    <ClCompile Include="$(_LottieRuntimePackageRoot)src\LottieVisualSource.cpp"
+               Condition="'$(LottieRuntimeIncludeVisualSource)' == 'true'">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+    </ClCompile>
+  </ItemGroup>
+
+  <Target Name="ValidateLottieRuntimePackageOptions" BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(LottieRuntimeProjection)' != 'WinUI2' and '$(LottieRuntimeProjection)' != 'WinUI3'"
+           Text="Set LottieRuntimeProjection to WinUI2 or WinUI3 before importing CommunityToolkit.WinUI.Lottie.Native.targets." />
+    <Error Condition="'$(LottieRuntimeIncludeVisualSource)' != 'true' and '$(LottieRuntimeIncludeVisualSource)' != 'false'"
+           Text="LottieRuntimeIncludeVisualSource must be true or false." />
+  </Target>
+</Project>
