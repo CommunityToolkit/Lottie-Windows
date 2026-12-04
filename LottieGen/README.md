@@ -1,19 +1,14 @@
 # LottieGen command-line code generator for Lottie-Windows
 
-LottieGen is a tool for generating C#, C++, and other outputs from Lottie / Bodymovin JSON files. LottieGen is built as a [.NET global tool](https://docs.microsoft.com/en-us/dotnet/core/tools/global-tools), which means it will run anywhere .NET Core is available, including Linux and Mac.
+LottieGen generates C#, C++, and binary `.lcomp` files from Lottie / Bodymovin JSON files and `.lottie` archives. It is a [.NET global tool](https://learn.microsoft.com/dotnet/core/tools/global-tools) for Windows, Linux, and macOS.
 
-LottieGen requires [.NET Core 7.0 SDK](https://dotnet.microsoft.com/download/dotnet-core/7.0) or later.
+The tool targets `net9.0` and requires the [.NET 9 runtime](https://dotnet.microsoft.com/download/dotnet/9.0) by default. To install it with `dotnet tool install` or build it from source, install the .NET 9 SDK, which includes the runtime.
 
 # Run without installation
 
-Local builds can be run directly. Just install [.NET Core 7.0](https://dotnet.microsoft.com/download/dotnet-core/7.0), build the LottieGen.sln solution and run the output.
+From the repository root, build and run the tool directly:
 
-    f:\GitHub\Lottie-Windows\LottieGen\DotnetTool\bin\AnyCpu\Debug\net9.0\lottiegen.exe
-
-And of course you can copy LottieGen to a directory and run directly without installing it, for example:
-
-    copy f:\GitHub\Lottie-Windows\LottieGen\DotnetTool\bin\AnyCpu\Debug\net9.0\* d:\mybuildtools
-
+    dotnet run --project LottieGen/DotnetTool/LottieGen.csproj -- -Help
 
 # Install as a .NET Core global tool
 *The following commands are examples only; adjust the paths and versions as necessary.*
@@ -51,6 +46,18 @@ Local builds can also be run directly without installing, see above.
 
 ### Uninstalling
     dotnet tool uninstall -g LottieGen
+
+# Generate a binary animation
+
+From the repository root, generate a WinUI 3 animation for the [native runtime](../source/LottieRuntime/README.md):
+
+```powershell
+LottieGen -InputFile LottieSamples/Assets/LightBulb.json -Language flatbuffer -WinUIVersion 3.0 -OutputFolder generated
+```
+
+This writes `generated/LottieSamples/Assets/LightBulb.lcomp`, preserving the relative input directory. For WinUI 2, use `-WinUIVersion 2.8`; the tool can emit multiple `.lcomp` variants for different Windows API contract versions.
+
+For a `.lottie` archive with one animation, the output uses the archive name. For multiple animations, the tool appends each animation ID: for example, `Toggle.lottie` with IDs `on` and `off` produces `Toggle_on.lcomp` and `Toggle_off.lcomp` for WinUI 3.
 
 # Help
 All of the help for LottieGen is built into the tool.

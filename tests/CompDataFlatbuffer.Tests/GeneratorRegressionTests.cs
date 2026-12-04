@@ -6,9 +6,11 @@
 
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime;
+using System.Text.Json;
 using Google.FlatBuffers;
 using Xunit;
 using Fb = CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema;
@@ -74,6 +76,88 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Tests
                 .ToArray();
 
             Assert.Equal(new[] { (float)(10 / 3.33), (float)(20 / 3.33) }, blurAmounts);
+        }
+
+        [Fact]
+        public void ArchiveEntriesMatchSeparateSingleAnimationArchives()
+        {
+            WithOutputFolder(folder =>
+            {
+                var bulb = (Id: "light.on", Fixture: "LightBulb.json");
+                var blur = (Id: "blur", Fixture: "MinimalBlur.json");
+                var combined = Path.Combine(folder, "combined");
+                var separate = Path.Combine(folder, "separate");
+                Generate(CreateArchive(folder, "Motion.Set", bulb, blur), combined);
+                Generate(CreateArchive(folder, "Motion_Set_light_on", bulb), separate);
+                Generate(CreateArchive(folder, "Motion_Set_blur", blur), separate);
+
+                var filenames = OutputNames(separate);
+                Assert.Contains("Motion_Set_light_on.cs", filenames);
+                Assert.Contains("Motion_Set_blur.cs", filenames);
+                Assert.NotEmpty(Directory.GetFiles(separate, "Motion_Set_light_on*.lcomp"));
+                Assert.NotEmpty(Directory.GetFiles(separate, "Motion_Set_blur*.lcomp"));
+                Assert.Equal(filenames, OutputNames(combined));
+                foreach (var name in filenames)
+                {
+                    var expected = Path.Combine(separate, name);
+                    var actual = Path.Combine(combined, name);
+                    if (Path.GetExtension(name) == ".cs")
+                    {
+                        // The generator banner identifies the input archive, which differs between these runs.
+                        Assert.Equal(SourceWithoutBanner(expected), SourceWithoutBanner(actual));
+                    }
+                    else
+                    {
+                        Assert.Equal(File.ReadAllBytes(expected), File.ReadAllBytes(actual));
+                    }
+                }
+            });
+
+            static void Generate(string input, string output) =>
+                Assert.Equal(0, RunGenerator("-InputFile", input, "-Language", "cs", "-Language", "flatbuffer",
+                    "-WinUIVersion", "2.8", "-OutputFolder", output));
+
+            static string[] OutputNames(string folder) =>
+                new DirectoryInfo(folder).GetFiles().Select(file => file.Name).Order(StringComparer.Ordinal).ToArray();
+
+            static string[] SourceWithoutBanner(string path) =>
+                File.ReadLines(path).SkipWhile(line => line.StartsWith("//", StringComparison.Ordinal)).ToArray();
+        }
+
+        [Theory]
+        [InlineData("light-on", "light.on")]
+        [InlineData("On", "on")]
+        public void CollidingArchiveNamesFailBeforeWritingOutputs(string first, string second)
+        {
+            WithOutputFolder(folder =>
+            {
+                var archive = CreateArchive(folder, "Motion", (first, "LightBulb.json"), (second, "MinimalBlur.json"));
+                var output = Directory.CreateDirectory(Path.Combine(folder, "out"));
+                Assert.NotEqual(0, RunGenerator("-InputFile", archive, "-Language", "flatbuffer", "-OutputFolder", output.FullName));
+                Assert.Empty(output.GetFiles());
+            });
+        }
+
+        static string CreateArchive(string folder, string name, params (string Id, string Fixture)[] animations)
+        {
+            var path = Path.Combine(folder, $"{name}.lottie");
+            using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+            using (var stream = archive.CreateEntry("manifest.json").Open())
+            {
+                JsonSerializer.Serialize(stream, new
+                {
+                    version = "1.0",
+                    generator = "LottieGen.Tests",
+                    animations = animations.Select(animation => new { id = animation.Id }),
+                });
+            }
+
+            foreach (var (id, fixture) in animations)
+            {
+                archive.CreateEntryFromFile(Corpus.GetFilePath(fixture), $"animations/{id}.json");
+            }
+
+            return path;
         }
 
         static int RunGenerator(params string[] arguments)

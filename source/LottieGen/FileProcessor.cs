@@ -97,7 +97,7 @@ namespace CommunityToolkit.WinUI.Lottie.LottieGen
                 reporter: reporter,
                 sourceFilePath: jsonFilePath,
                 jsonFilePath: jsonFilePath,
-                className: GetClassName(jsonFilePath),
+                className: GetClassName(Path.GetFileNameWithoutExtension(jsonFilePath)),
                 jsonStream: jsonStream,
                 outputFolder: outputFolder,
                 timestamp: timestamp);
@@ -147,8 +147,25 @@ namespace CommunityToolkit.WinUI.Lottie.LottieGen
                 return false;
             }
 
+            var archiveName = Path.GetFileNameWithoutExtension(filePath);
+            var animations = dotLottieFile.Animations.Select(animation => (
+                Animation: animation,
+                ClassName: GetClassName(dotLottieFile.Animations.Count == 1
+                    ? archiveName
+                    : $"{archiveName}_{animation.Id}"))).ToArray();
+
+            // Check the final names before writing any files, including on case-sensitive hosts.
+            var collision = animations.GroupBy(item => item.ClassName, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(group => group.Count() > 1);
+            if (collision is not null)
+            {
+                var ids = string.Join(", ", collision.Select(item => $"'{item.Animation.Id}'"));
+                reporter.WriteError($"Animations {ids} in {filePath} produce the same output name '{collision.Key}'.");
+                return false;
+            }
+
             var succeeded = true;
-            foreach (var animation in dotLottieFile.Animations)
+            foreach (var (animation, className) in animations)
             {
                 var jsonPath = $"{filePath}{animation.Path}";
 
@@ -160,13 +177,6 @@ namespace CommunityToolkit.WinUI.Lottie.LottieGen
                     succeeded = false;
                     continue;
                 }
-
-                // The name of the class should reflect the name of the .lottie file,
-                // but if there are multiple .json files in the .lottie file then we
-                // need to differentiate them by adding the file name.
-                var className = dotLottieFile.Animations.Count == 1
-                    ? GetClassName(filePath)
-                    : GetClassName($"{filePath}_{animation.Id}");
 
                 if (!LottieJsonFileProcessor.ProcessLottieJsonFile(
                     options: options,
@@ -210,8 +220,8 @@ namespace CommunityToolkit.WinUI.Lottie.LottieGen
         }
 
         // Get an appropriate name for a generated class.
-        static string GetClassName(string path) =>
-            TrySynthesizeClassName(Path.GetFileNameWithoutExtension(path)) ??
+        static string GetClassName(string name) =>
+            TrySynthesizeClassName(name) ??
             "Lottie";  // If all else fails, just call it Lottie.
 
         /// <summary>
