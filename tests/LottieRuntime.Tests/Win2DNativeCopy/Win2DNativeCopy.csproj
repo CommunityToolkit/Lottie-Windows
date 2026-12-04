@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <Platform>x64</Platform>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="$(LottiePackageVersion)" />
+  </ItemGroup>
+
+  <!-- Run with Visual Studio MSBuild:
+       msbuild -restore -p:RestoreAdditionalProjectSources=PATH_TO_FEED -p:LottiePackageVersion=VERSION -->
+  <Target Name="VerifyWin2DOutput" AfterTargets="Build">
+    <Error Condition="'$(RuntimeIdentifier)' != ''" Text="Run this test without a RuntimeIdentifier to exercise platform-only resolution." />
+    <ItemGroup>
+      <_RootCanvas Include="@(ReferenceCopyLocalPaths)"
+                   Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'Microsoft.Graphics.Canvas.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
+    </ItemGroup>
+    <Error Condition="'@(_RootCanvas->Count())' != '1' or !Exists('$(TargetDir)Microsoft.Graphics.Canvas.dll')"
+           Text="Expected one Win2D native DLL copied to the output root (Platform=$(Platform), RuntimeIdentifier=$(RuntimeIdentifier))." />
+  </Target>
+</Project>

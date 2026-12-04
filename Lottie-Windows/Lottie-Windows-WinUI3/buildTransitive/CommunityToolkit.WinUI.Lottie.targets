@@ -23,9 +23,9 @@
     </PropertyGroup>
 
     <ItemGroup Condition="'$(_LottieWin2DArch)' != ''">
-      <_LottieWin2DExistingNative Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'Microsoft.Graphics.Canvas.dll'" />
-      <_LottieWin2DExistingNative Include="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.Filename)%(NativeCopyLocalItems.Extension)' == 'Microsoft.Graphics.Canvas.dll'" />
-      <_LottieWin2DExistingNative Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.Filename)%(RuntimeTargetsCopyLocalItems.Extension)' == 'Microsoft.Graphics.Canvas.dll'" />
+      <!-- RID-less builds copy Win2D 1.0.5.1 under runtimes\win10-*\native, which the portable .NET host does not probe. -->
+      <_LottieWin2DExistingNative Include="@(ReferenceCopyLocalPaths)"
+                                  Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'Microsoft.Graphics.Canvas.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(_LottieWin2DArch)' != '' and '@(_LottieWin2DExistingNative)' == ''">
