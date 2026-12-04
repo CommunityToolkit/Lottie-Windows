@@ -55,7 +55,7 @@ From the repository root, generate a WinUI 3 animation for the [native runtime](
 LottieGen -InputFile LottieSamples/Assets/LightBulb.json -Language flatbuffer -WinUIVersion 3.0 -OutputFolder generated
 ```
 
-This writes `generated/LightBulb.lcomp`. For WinUI 2, use `-WinUIVersion 2.8`; the tool can emit multiple `.lcomp` variants for different Windows API contract versions.
+This writes `generated/LottieSamples/Assets/LightBulb.lcomp`, preserving the relative input directory. For WinUI 2, use `-WinUIVersion 2.8`; the tool can emit multiple `.lcomp` variants for different Windows API contract versions.
 
 For a `.lottie` archive with one animation, the output uses the archive name. For multiple animations, the tool appends each animation ID: for example, `Toggle.lottie` with IDs `on` and `off` produces `Toggle_on.lcomp` and `Toggle_off.lcomp` for WinUI 3.
 
