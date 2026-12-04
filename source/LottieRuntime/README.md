@@ -20,7 +20,7 @@ interpreter.
 ### Getting LottieGen
 
 Use a LottieGen package that includes `-Language flatbuffer` and install the
-.NET 9 runtime. The commands below require the .NET 9 SDK or later. Pin the tool's
+.NET 10 runtime for LottieGen 9. The commands below use the .NET 10 SDK. Pin the tool's
 version in a local manifest at the application or solution root:
 
 ```powershell
@@ -422,7 +422,7 @@ and uses its headers and sources. Build LottieGen, then extract the native
 Prompt at the repository root:
 
 ```cmd
-msbuild tests\LottieRuntime.Tests\PackageTests.vcxproj /p:Platform=x64 /p:LottieRuntimeProjection=WinUI2 /p:LottieRuntimePackageRoot=C:\packages\lottie-native /p:ProjectionHeaders=C:\headers\mux /p:LottieGenToolPath="%CD%\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe"
+msbuild tests\LottieRuntime.Tests\PackageTests.vcxproj /p:Platform=x64 /p:LottieRuntimeProjection=WinUI2 /p:LottieRuntimePackageRoot=C:\packages\lottie-native /p:ProjectionHeaders=C:\headers\mux /p:LottieGenToolPath="%CD%\LottieGen\DotnetTool\bin\net10.0\LottieGen.exe"
 tests\LottieRuntime.Tests\bin\PackageTests\WinUI2\PackageTests.exe
 ```
 
@@ -458,7 +458,7 @@ from the repository root with the native package's version:
 
 ```powershell
 dotnet restore .\tests\LottieRuntime.Tests\JsonBuildTests.csproj -p:LottieNativePackageVersion=VERSION -p:RestoreAdditionalProjectSources=C:\packages
-.\tests\LottieRuntime.Tests\RunJsonBuildTests.ps1 -LottieNativePackageVersion VERSION -LottieGenToolPath .\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe
+.\tests\LottieRuntime.Tests\RunJsonBuildTests.ps1 -LottieNativePackageVersion VERSION -LottieGenToolPath .\LottieGen\DotnetTool\bin\net10.0\LottieGen.exe
 ```
 
 `C:\packages` contains the packed native package. The runner uses restored
@@ -567,7 +567,7 @@ tests\LottieRuntime.Tests\bin\VisualSourceTests.exe Animation.lcomp
 After building LottieGen and both native harnesses above, run:
 
 ```powershell
-.\tests\LottieRuntime.Tests\RunBlurTests.ps1 -LottieGen .\LottieGen\DotnetTool\bin\net9.0\LottieGen.exe
+.\tests\LottieRuntime.Tests\RunBlurTests.ps1 -LottieGen .\LottieGen\DotnetTool\bin\net10.0\LottieGen.exe
 ```
 
 The runner translates the checked-in

@@ -1,0 +1,124 @@
+<Project DefaultTargets="Generate">
+  <UsingTask TaskName="LottieGen.Task.LottieGen" AssemblyFile="$(TaskAssembly)" />
+
+  <Target Name="CheckHost" BeforeTargets="Generate;Reuse">
+    <Error Condition="'$(MSBuildRuntimeType)' != 'Full'" Text="Run with Visual Studio MSBuild.exe, not dotnet msbuild." />
+  </Target>
+
+  <Target Name="Generate">
+    <LottieGen.Task.LottieGen
+      ToolPath="$(ToolFolder)"
+      InputFile="$(InputFile)"
+      OutputFolder="$(OutputFolder)"
+      Language="$(Language)"
+      Namespace="Custom.Generated.Animations"
+      RootNamespace="Custom"
+      WinUIVersion="$(WinUIVersion)">
+      <Output TaskParameter="OutputFiles" ItemName="GeneratedFiles" />
+    </LottieGen.Task.LottieGen>
+    <Error Condition="'@(GeneratedFiles)' == ''" Text="The task returned no generated files." />
+    <Error Condition="!Exists('%(GeneratedFiles.Identity)')" Text="OutputFiles contains a nonexistent file: %(GeneratedFiles.Identity)" />
+    <WriteLinesToFile File="$(OutputList)" Lines="@(GeneratedFiles->'%(FullPath)')" Overwrite="true" />
+  </Target>
+
+  <!-- Exercise the same task instance, which ordinary XML task batching does not do. -->
+  <UsingTask TaskName="ReuseLottieGen" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Reference Include="$(TaskAssembly)" />
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public sealed class ReuseLottieGen : Task
+{
+    [Required] public string ToolFolder { get; set; }
+    [Required] public string FirstInput { get; set; }
+    [Required] public string SecondInput { get; set; }
+    [Required] public string InvalidInput { get; set; }
+    [Required] public string OutputFolder { get; set; }
+
+    public override bool Execute()
+    {
+        var framework = (TargetFrameworkAttribute)Attribute.GetCustomAttribute(
+            typeof(LottieGen.Task.LottieGen).Assembly, typeof(TargetFrameworkAttribute));
+        if (framework == null || framework.FrameworkName != ".NETFramework,Version=v4.7.2")
+        {
+            throw new InvalidOperationException("The task host must remain net472.");
+        }
+
+        var task = new LottieGen.Task.LottieGen
+        {
+            BuildEngine = BuildEngine,
+            ToolPath = ToolFolder,
+            InputFile = FirstInput,
+            OutputFolder = Path.Combine(OutputFolder, "first"),
+            Language = "flatbuffer",
+            WinUIVersion = "2.8",
+        };
+        if (!task.Execute())
+        {
+            return false;
+        }
+
+        VerifyOutputs(task);
+        task.InputFile = SecondInput;
+        task.OutputFolder = Path.Combine(OutputFolder, "second");
+        if (!task.Execute())
+        {
+            return false;
+        }
+
+        VerifyOutputs(task);
+        var failureEngine = new ExpectedFailureBuildEngine();
+        task.BuildEngine = failureEngine;
+        task.InputFile = InvalidInput;
+        task.OutputFolder = Path.Combine(OutputFolder, "failed");
+        if (task.Execute() || failureEngine.ErrorCount == 0 || task.OutputFiles.Length != 0)
+        {
+            throw new InvalidOperationException("A failed execution must return no outputs from previous executions.");
+        }
+
+        return true;
+    }
+
+    static void VerifyOutputs(LottieGen.Task.LottieGen task)
+    {
+        var actual = task.OutputFiles.Select(item => Path.GetFullPath(item.ItemSpec)).OrderBy(path => path).ToArray();
+        var expected = Directory.GetFiles(task.OutputFolder, "*.lcomp").OrderBy(path => path).ToArray();
+        if (expected.Length < 2 || !actual.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("A reused task must return exactly the variants produced by this execution.");
+        }
+    }
+
+    sealed class ExpectedFailureBuildEngine : IBuildEngine
+    {
+        public int ErrorCount { get; private set; }
+        public bool ContinueOnError { get { return false; } }
+        public int LineNumberOfTaskNode { get { return 0; } }
+        public int ColumnNumberOfTaskNode { get { return 0; } }
+        public string ProjectFileOfTaskNode { get { return string.Empty; } }
+        public void LogErrorEvent(BuildErrorEventArgs args) { ErrorCount++; }
+        public void LogWarningEvent(BuildWarningEventArgs args) { }
+        public void LogMessageEvent(BuildMessageEventArgs args) { }
+        public void LogCustomEvent(CustomBuildEventArgs args) { }
+        public bool BuildProjectFile(string project, string[] targets, IDictionary properties, IDictionary outputs)
+        {
+            throw new NotSupportedException();
+        }
+    }
+}
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="Reuse">
+    <ReuseLottieGen ToolFolder="$(ToolFolder)" FirstInput="$(InputFile)" SecondInput="$(SecondInput)"
+                   InvalidInput="$(InvalidInput)" OutputFolder="$(OutputFolder)" />
+  </Target>
+</Project>

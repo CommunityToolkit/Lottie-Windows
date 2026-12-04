@@ -1,14 +1,14 @@
 # Building Lottie-Windows
 
 ## Prerequisites
-* [.NET Core 2.2 SDK](https://dotnet.microsoft.com/download/dotnet-core/2.2) or later
-* Windows SDK May 2019 Update (18362) or later
-* Visual Studio 2017 or later
+* [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (selected by <code>global.json</code>)
+* Windows SDK May 2019 Update (18362) and Windows SDK 10.0.26100
+* Visual Studio 2026 or later, with the .NET desktop and Universal Windows Platform development workloads
 
-## As Azure DevOps does it
-Open a VS2017 Developer Command Prompt and run <code>build\build.bat</code>. This will build everything in RELEASE configuration, run some checks, and produce nuget packages. 
+## As the GitHub Actions build does it
+Run <code>build\build.ps1 --target=Package</code> (or <code>build\Build.bat</code>). The script finds the newest Visual Studio 2026 or later installation with vswhere, and <code>nuget.exe</code> must be on the PATH or in <code>build\tools</code>. This will build everything in RELEASE configuration, run some checks, and produce nuget packages.
 
-This is the slowest and most complete way to build. You should build this way to make sure your pull request can build on the official build system.
+This is the slowest and most complete way to build. You should build this way to make sure your pull request can build on the official build system (<code>.github\workflows\dotnet-build.yml</code>).
 
 ## From Visual Studio
 Open the <code>Lottie-Windows.sln</code> in Visual Studio and build as you normally would. 

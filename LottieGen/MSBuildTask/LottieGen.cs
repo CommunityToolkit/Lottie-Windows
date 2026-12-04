@@ -18,12 +18,12 @@ namespace LottieGen.Task
     /// <remarks>
     /// Ideally this would run LottieGen in process, however
     /// MsBuild still runs on .NET Framework which is missing support
-    /// for some .NET 5 features needed by the LottieGen code.
+    /// for the modern .NET features needed by the LottieGen code.
     /// So for now this is a wrapper around LottieGen.exe, which
     /// can be packaged with this Task as a self-contained
     /// executable.
-    /// When MsBuild updates to .NET 5, this task can contain the
-    /// LottieGen code and can call it in-process.
+    /// The task host remains on .NET Framework independently of the
+    /// runtime used by the generator.
     /// </remarks>
     public sealed class LottieGen : Microsoft.Build.Utilities.ToolTask
     {
@@ -42,7 +42,7 @@ namespace LottieGen.Task
         public string? InputFile { get; set; }
 
         /// <summary>
-        /// cs, cppcx, cppwinrt, or flatbuffer.
+        /// cs, cx, cppwinrt, or flatbuffer.
         /// </summary>
         [Required]
         public string? Language { get; set; }
@@ -101,7 +101,8 @@ namespace LottieGen.Task
         public string? OutputFolder { get; set; }
 
         /// <summary>
-        /// Contains the items that were produced by the task.
+        /// Contains the generated file paths reported by LottieGen, including
+        /// all archive entries and UAP variants. Empty when execution fails.
         /// </summary>
         [Output]
         public ITaskItem[] OutputFiles { get; private set; } = new ITaskItem[0];
@@ -149,61 +150,17 @@ namespace LottieGen.Task
 
         public override bool Execute()
         {
+            _outputFiles.Clear();
+            _nextEventIsOutputFile = false;
+            OutputFiles = new ITaskItem[0];
+
             var result = base.Execute();
 
             if (result)
             {
-                // Set the [Output]. We infer the output based on the
-                // language, the input file, and the output folder. This
-                // is currently a best guess and doesn't deal with the fact
-                // the input file might contain a wildcard, or that the namespace
-                // has been overridden, etc.
-                switch (GetNormalizedLanguage())
-                {
-                    case Lang.CSharp:
-                        OutputFiles = new ITaskItem[]
-                        {
-                            new TaskItem($"{Path.Combine(OutputFolder, InputFile)}.cs"),
-                        };
-                        break;
-                    case Lang.Cppwinrt:
-                        {
-                            var outputFileBase = Path.Combine(OutputFolder, $"AnimatedVisuals.{InputFile}");
-                            OutputFiles = new ITaskItem[]
-                            {
-                            new TaskItem($"{outputFileBase}.idl"),
-                            new TaskItem($"{outputFileBase}.cpp"),
-                            new TaskItem($"{outputFileBase}.h"),
-                            };
-                        }
-
-                        break;
-
-                    case Lang.Cx:
-                        {
-                            var outputFileBase = Path.Combine(OutputFolder, $"AnimatedVisuals.{InputFile}");
-                            OutputFiles = new ITaskItem[]
-                            {
-                            new TaskItem($"{outputFileBase}.cpp"),
-                            new TaskItem($"{outputFileBase}.h"),
-                            };
-                        }
-
-                        break;
-
-                    case Lang.Flatbuffer:
-                        // The number of .lcomp variants depends on the UAP versions
-                        // required by the animation, so use the paths LottieGen reported.
-                        OutputFiles = _outputFiles.ConvertAll(f => (ITaskItem)new TaskItem(f)).ToArray();
-                        break;
-
-                    default:
-                        throw new InvalidOperationException();
-                }
-            }
-            else
-            {
-                OutputFiles = new ITaskItem[0];
+                // Only the generator knows the sanitized class names, namespaces,
+                // archive entries, and UAP variants that determine its output paths.
+                OutputFiles = _outputFiles.ConvertAll(f => (ITaskItem)new TaskItem(f)).ToArray();
             }
 
             return result;

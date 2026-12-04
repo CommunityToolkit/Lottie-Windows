@@ -25,7 +25,10 @@ There are **two** options to integrate Lottie animations into your **WinUI 3** o
 
 **Option #1, using dynamic loader**
 1. Install `CommunityToolkit.WinUI.Lottie` nuget package for WinUI project (or `CommunityToolkit.Uwp.Lottie` for UWP project).
-2. If you are using C# you may also need to install `Microsoft.Graphics.Win2D` **(version 1.0.5 or below)** for WinUI project (or `Win2D.uwp` and `Microsoft.UI.Xaml` for UWP project).
+    - WinUI 3 apps must target .NET 10 (`net10.0-windows10.0.18362.0` or later) and Windows App SDK 1.6.241114003 or later.
+    - .NET UWP apps (`<UseUwp>true</UseUwp>`) must target `net10.0-windows10.0.26100.0` or later. Classic UWP apps (`uap10.0.16299` or later, .NET Native) are still supported.
+2. Dependencies (`Microsoft.Graphics.Win2D` for WinUI, `Win2D.uwp` and `Microsoft.UI.Xaml` for UWP) flow transitively, so you don't need to add them yourself.
+    - WinUI 3: the package copies Win2D's native `Microsoft.Graphics.Canvas.dll` into your app output. Build for a specific platform or runtime identifier (`x86`, `x64` or `arm64`, for example `-r win-x64`); an `AnyCPU` build without a runtime identifier gets no native Win2D DLL. A direct `Microsoft.Graphics.Win2D` reference is optional (1.0.5.1 and 1.3.x have been tested). To supply the DLL yourself, set `<CommunityToolkitWinUILottieCopyWin2DNative>false</CommunityToolkitWinUILottieCopyWin2DNative>`.
 3. In your `.xaml` markup file add:
     ```xml
         ...
@@ -51,7 +54,7 @@ There are **two** options to integrate Lottie animations into your **WinUI 3** o
     - For UWP projects use `-WinUIVersion 2.X` depending on the version of `Microsoft.UI.Xaml`
     - Other language options: `cppwinrt` and `cppcx`
 3. Add generated source files to the project
-4. Install packages from step 2 of Option #1 if needed.
+4. Generated code doesn't need the Lottie package, but it may need its dependencies. Install them directly if needed: `Microsoft.Graphics.Win2D` and `Microsoft.WindowsAppSDK` for WinUI 3, or `Win2D.uwp` and `Microsoft.UI.Xaml` for UWP.
 5. In your `.xaml` markup file add:
     ```xml
         ...

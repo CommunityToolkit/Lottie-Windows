@@ -5,6 +5,13 @@
       <PropertyGroup>
         <TargetPlatformVersion>10.0.$(DefaultTargetPlatformVersion).0</TargetPlatformVersion>
         <TargetPlatformMinVersion>10.0.$(DefaultTargetPlatformMinVersion).0</TargetPlatformMinVersion>
+        <!--
+          The .NET 10 SDK and VS 18 AppX targets derive EffectiveTargetPlatformVersion/_AppxEffectiveTargetPlatformVersion
+          from the TFM (10.0.16299) before this file runs, which makes the PRI tooling require the UAP 10.0.16299 SDK.
+          Keep them in sync with the overridden TargetPlatformVersion.
+        -->
+        <EffectiveTargetPlatformVersion>$(TargetPlatformVersion)</EffectiveTargetPlatformVersion>
+        <_AppxEffectiveTargetPlatformVersion>$(TargetPlatformVersion)</_AppxEffectiveTargetPlatformVersion>
         <DebugType>Full</DebugType>
       </PropertyGroup>
 
