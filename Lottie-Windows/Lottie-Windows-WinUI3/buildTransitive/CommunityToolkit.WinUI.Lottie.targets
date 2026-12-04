@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <!--
+    Microsoft.Graphics.Win2D 1.0.5.1 ships its native Microsoft.Graphics.Canvas.dll under runtimes\win10-<arch>\native
+    and copies it only from its build\ targets. NuGet imports build\ targets for direct package references only, and
+    .NET 8+ RIDs such as win-x64 don't select win10-* assets, so an app that references this package but not Win2D
+    would build without the DLL and fail with REGDB_E_CLASSNOTREG when Lottie creates Win2D geometry.
+    This target adds the DLL from the resolved Win2D package unless it is already provided (for example by a
+    direct Win2D reference). Set CommunityToolkitWinUILottieCopyWin2DNative to false to opt out.
+  -->
+  <Target Name="_CommunityToolkitWinUILottieAddWin2DNative"
+          AfterTargets="ResolveLockFileCopyLocalFiles"
+          Condition="'$(CommunityToolkitWinUILottieCopyWin2DNative)' != 'false' and '$(CopyLocalLockFileAssemblies)' == 'true'">
+
+    <PropertyGroup>
+      <_LottieWin2DArch Condition="$(RuntimeIdentifier.EndsWith('-x64'))">x64</_LottieWin2DArch>
+      <_LottieWin2DArch Condition="$(RuntimeIdentifier.EndsWith('-x86'))">x86</_LottieWin2DArch>
+      <_LottieWin2DArch Condition="$(RuntimeIdentifier.EndsWith('-arm64'))">arm64</_LottieWin2DArch>
+      <_LottieWin2DArch Condition="'$(_LottieWin2DArch)' == '' and '$(Platform)' == 'x64'">x64</_LottieWin2DArch>
+      <_LottieWin2DArch Condition="'$(_LottieWin2DArch)' == '' and ('$(Platform)' == 'x86' or '$(Platform)' == 'Win32')">x86</_LottieWin2DArch>
+      <_LottieWin2DArch Condition="'$(_LottieWin2DArch)' == '' and '$(Platform)' == 'ARM64'">arm64</_LottieWin2DArch>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(_LottieWin2DArch)' != ''">
+      <!-- RID-less builds copy Win2D 1.0.5.1 under runtimes\win10-*\native, which the portable .NET host does not probe. -->
+      <_LottieWin2DExistingNative Include="@(ReferenceCopyLocalPaths)"
+                                  Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'Microsoft.Graphics.Canvas.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(_LottieWin2DArch)' != '' and '@(_LottieWin2DExistingNative)' == ''">
+      <_LottieWin2DInterop Include="@(RuntimeCopyLocalItems)"
+                           Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.Graphics.Win2D' and '%(RuntimeCopyLocalItems.Filename)%(RuntimeCopyLocalItems.Extension)' == 'Microsoft.Graphics.Canvas.Interop.dll'" />
+      <_LottieWin2DNative Include="@(_LottieWin2DInterop->'%(RootDir)%(Directory)..\..\runtimes\win10-$(_LottieWin2DArch)\native\Microsoft.Graphics.Canvas.dll')" />
+      <ReferenceCopyLocalPaths Include="@(_LottieWin2DNative->'%(FullPath)')" Condition="Exists('%(_LottieWin2DNative.FullPath)')" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <_LottieWin2DExistingNative Remove="@(_LottieWin2DExistingNative)" />
+      <_LottieWin2DInterop Remove="@(_LottieWin2DInterop)" />
+      <_LottieWin2DNative Remove="@(_LottieWin2DNative)" />
+    </ItemGroup>
+
+  </Target>
+
+</Project>

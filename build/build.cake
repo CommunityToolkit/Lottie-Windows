@@ -1,5 +1,5 @@
-#addin nuget:?package=Cake.FileHelpers&version=6.1.3
-#addin nuget:?package=Cake.GitVersioning&version=3.5.119
+#addin nuget:?package=Cake.FileHelpers&version=9.0.0
+#addin nuget:?package=Cake.GitVersioning&version=3.10.94
 
 using System;
 using System.Linq;
@@ -42,9 +42,41 @@ var inheritDocExclude = "Foo.*";
 
 var verifyHeadersExclude = "internal/**";
 
+// Target framework folder of the modern (.NET) UWP build of Lottie-Windows.
+var uwpNetTfm = "net10.0-windows10.0.26100.0";
+
 //////////////////////////////////////////////////////////////////////
 // METHODS
 //////////////////////////////////////////////////////////////////////
+
+FilePath msBuildPath = null;
+
+// Targeting .NET 10 requires Visual Studio 2026 (MSBuild 18) or later. Cake's built-in
+// resolver only knows about Visual Studio versions that existed when it shipped, so use
+// vswhere to find the newest compatible installation instead.
+FilePath GetMSBuildPath()
+{
+    if (msBuildPath == null)
+    {
+        var installationPath = VSWhereLatest(new VSWhereLatestSettings
+        {
+            Products = "*",
+            Requires = "Microsoft.Component.MSBuild",
+            Version = "[18.0,)",
+        });
+
+        if (installationPath == null)
+        {
+            throw new Exception("Could not find Visual Studio 2026 (version 18.0) or later with MSBuild. It is required to build for .NET 10.");
+        }
+
+        var binDir = installationPath.Combine("MSBuild/Current/Bin");
+        msBuildPath = (Environment.Is64BitOperatingSystem ? binDir.Combine("amd64") : binDir).CombineWithFilePath("MSBuild.exe");
+        Information($"\r\nUsing MSBuild: {msBuildPath}");
+    }
+
+    return msBuildPath;
+}
 
 // Builds the solution with the given target setting the given build properties.
 void MSBuildSolution(
@@ -55,6 +87,7 @@ void MSBuildSolution(
         new MSBuildSettings
         {
             MaxCpuCount = 0,
+            ToolPath = GetMSBuildPath(),
         }.WithTarget(target);
 
     MSBuildSettings SetProperties(MSBuildSettings settings)
@@ -255,16 +288,16 @@ Task("Package")
 
     var stage   = Directory($"{buildDir}/pack/lib");
 
-    var net9Dir = stage + Directory("net9.0-windows10.0.26100.0");
-    var uapDir  = stage + Directory("uap10.0.16299");
+    var uwpNetDir = stage + Directory(uwpNetTfm);
+    var uapDir    = stage + Directory("uap10.0.16299");
 
     // clean & recreate
     CleanDirectory(stage);
-    EnsureDirectoryExists(net9Dir);
+    EnsureDirectoryExists(uwpNetDir);
     EnsureDirectoryExists(uapDir);
 
     // copy the Release builds
-    CopyFiles($"{baseDir}/Lottie-Windows/Lottie-Windows-UwpNet/bin/AnyCPU/{configuration}/net9.0-windows10.0.26100.0/*", net9Dir);
+    CopyFiles($"{baseDir}/Lottie-Windows/Lottie-Windows-UwpNET/bin/AnyCPU/{configuration}/{uwpNetTfm}/*", uwpNetDir);
     CopyFiles($"{baseDir}/Lottie-Windows/Lottie-Windows-Uwp/bin/AnyCPU/{configuration}/uap10.0.16299/*", uapDir);
 
     foreach (var nuspec in GetFiles("./*.nuspec"))

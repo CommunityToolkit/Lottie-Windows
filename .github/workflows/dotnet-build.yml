@@ -18,13 +18,14 @@ on:
 
 env:
   BuildConfiguration: Lottie-Windows
-  NET_VERSION: '9.0.x'
-  NUGET_VERSION: '6.5.0'
+  NET_VERSION: '10.0.x'
+  NUGET_VERSION: '7.0.3'
 
 jobs:
   build_lottie:
-    # windows-latest ships VS 2026 only, which Cake 3.0 can't locate.
-    runs-on: windows-2022
+    # Targeting .NET 10 requires Visual Studio 2026 (MSBuild 18) or later; windows-2022 only has VS 2022.
+    # build.cake locates the newest compatible Visual Studio with vswhere and fails if none is installed.
+    runs-on: windows-2025
 
     steps:
       - name: Checkout code
@@ -43,7 +44,7 @@ jobs:
       - name: Install NBGV tool
         run: dotnet tool install --tool-path . nbgv
 
-      # .NET Core 9 SDK Installer.
+      # .NET 10 SDK Installer. global.json selects the newest installed 10.0 SDK.
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:

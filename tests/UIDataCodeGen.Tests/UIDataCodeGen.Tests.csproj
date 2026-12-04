@@ -5,7 +5,7 @@
     The tested sources are compiled into this assembly, so internal types can be tested directly.
   -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RollForward>Major</RollForward>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>

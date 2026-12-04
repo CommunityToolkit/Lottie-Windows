@@ -55,7 +55,7 @@
         
         When changing this value, ensure the SDK is installed with the build process.
         Need to check several files:
-          - /azure-pipelines.yml
+          - /.github/workflows/dotnet-build.yml
 
         This also needs to be installed on your local machine. Can do this with PowerShell:
           ./build/Install-WindowsSDKISO.ps1 18362

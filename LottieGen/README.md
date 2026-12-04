@@ -2,7 +2,7 @@
 
 LottieGen generates C#, C++, and binary `.lcomp` files from Lottie / Bodymovin JSON files and `.lottie` archives. It is a [.NET global tool](https://learn.microsoft.com/dotnet/core/tools/global-tools) for Windows, Linux, and macOS.
 
-The tool targets `net9.0` and requires the [.NET 9 runtime](https://dotnet.microsoft.com/download/dotnet/9.0) by default. To install it with `dotnet tool install` or build it from source, install the .NET 9 SDK, which includes the runtime.
+LottieGen 9 targets `net10.0`. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to install, run, or build the .NET tool. The Windows x64 executable in `LottieGen.MsBuild` is self-contained and does not require a separate .NET runtime installation.
 
 # Run without installation
 
@@ -10,10 +10,7 @@ From the repository root, build and run the tool directly:
 
     dotnet run --project LottieGen/DotnetTool/LottieGen.csproj -- -Help
 
-# Install as a .NET Core global tool
-*The following commands are examples only; adjust the paths and versions as necessary.*
-
-LottieGen is built as a [.NET global tool](https://docs.microsoft.com/en-us/dotnet/core/tools/global-tools).
+# Install as a .NET global tool
 
 ### Installing
 
@@ -21,19 +18,11 @@ The latest release version can be [installed from NuGet](https://www.nuget.org/p
 
     dotnet tool install -g LottieGen
 
-A specific release version can be installed from NuGet:
+For a signed CI build, choose the exact `LottieGen` version from
+[CommunityToolkit-MainLatest](https://dev.azure.com/dotnet/CommunityToolkit/_artifacts/feed/CommunityToolkit-MainLatest)
+and replace `VERSION` below:
 
-    dotnet tool install -g LottieGen --version 7.0.0
-
-CI builds can be installed from Azure DevOps. From the [main branch](https://dev.azure.com/dotnet/WindowsCommunityToolkit/_packaging?_a=package&feed=WindowsCommunityToolkit-MainLatest&package=LottieGen&protocolType=NuGet):
-
-    dotnet tool install -g LottieGen --add-source https://pkgs.dev.azure.com/dotnet/WindowsCommunityToolkit/_packaging/WindowsCommunityToolkit-MainLatest/nuget/v3/index.json --version 7.0.0-build.2
-
-From [PRs](https://dev.azure.com/dotnet/WindowsCommunityToolkit/_packaging?_a=package&feed=WindowsCommunityToolkit-PullRequests&protocolType=NuGet&package=CommunityToolkit.WinUI.LottieGen):
-
-    dotnet tool install -g LottieGen --add-source https://pkgs.dev.azure.com/dotnet/WindowsCommunityToolkit/_packaging/WindowsCommunityToolkit-PullRequests/nuget/v3/index.json --version 7.0.0-build.2
-
-Note that these builds may not be as stable as the official release builds.
+    dotnet tool install -g LottieGen --add-source https://pkgs.dev.azure.com/dotnet/CommunityToolkit/_packaging/CommunityToolkit-MainLatest/nuget/v3/index.json --version VERSION
 
 Local builds can be installed from your bin\nupkg directory:
 
