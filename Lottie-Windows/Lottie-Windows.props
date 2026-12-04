@@ -5,7 +5,7 @@
     <RootNamespace>CommunityToolkit.WinUI.Lottie</RootNamespace>
 
     <!-- Nuget props-->
-    <Description>This library provides the LottieVisualSource which is consumed by the Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer to render Lottie JSON files.</Description>
+    <Description>Use LottieVisualSource with AnimatedVisualPlayer to render Lottie JSON or precompiled .lcomp animations.</Description>
 
     <LangVersion>latest</LangVersion>
     <DocumentationFile>bin\AnyCPU\Release\CommunityToolkit.WinUI.Lottie.xml</DocumentationFile>

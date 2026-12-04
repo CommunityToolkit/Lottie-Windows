@@ -56,7 +56,7 @@ namespace CommunityToolkit.WinUI.Lottie
             RegisterDp(nameof(Options), LottieVisualOptions.Optimize);
 
         /// <summary>
-        /// Gets the URI from which to load a JSON Lottie file.
+        /// Gets the URI from which to load a Lottie animation.
         /// </summary>
         public static DependencyProperty UriSourceProperty { get; } =
             RegisterDp<Uri>(nameof(UriSource), null,
@@ -88,7 +88,7 @@ namespace CommunityToolkit.WinUI.Lottie
         }
 
         /// <summary>
-        /// Gets or sets the Uniform Resource Identifier (URI) of the JSON source file for this <see cref="LottieVisualSource"/>.
+        /// Gets or sets the URI of a Lottie JSON or compiled .lcomp animation.
         /// </summary>
         public Uri UriSource
         {
@@ -114,7 +114,7 @@ namespace CommunityToolkit.WinUI.Lottie
         /// <summary>
         /// Sets the source for the <see cref="LottieVisualSource"/>.
         /// </summary>
-        /// <param name="stream">A stream containing the text of a JSON Lottie file encoded as UTF-8.</param>
+        /// <param name="stream">A stream containing Lottie JSON text or a binary .lcomp animation.</param>
         /// <returns>An <see cref="IAsyncAction"/> that completes when the load completes or fails.</returns>
         [Overload("SetSourceStreamAsync")]
         public IAsyncAction SetSourceAsync(IInputStream stream)
@@ -126,7 +126,7 @@ namespace CommunityToolkit.WinUI.Lottie
         /// <summary>
         /// Sets the source for the <see cref="LottieVisualSource"/>.
         /// </summary>
-        /// <param name="file">A file that is a JSON Lottie file.</param>
+        /// <param name="file">A Lottie JSON file, .lottie archive, or compiled .lcomp file.</param>
         /// <returns>An <see cref="IAsyncAction"/> that completes when the load completes or fails.</returns>
         [Overload("SetSourceFileAsync")]
         public IAsyncAction SetSourceAsync(StorageFile file)
@@ -138,7 +138,7 @@ namespace CommunityToolkit.WinUI.Lottie
         /// <summary>
         /// Sets the source for the <see cref="LottieVisualSource"/>.
         /// </summary>
-        /// <param name="sourceUri">A URI that refers to a JSON Lottie file.</param>
+        /// <param name="sourceUri">A URI that refers to a Lottie JSON or compiled .lcomp file.</param>
         /// <returns>An <see cref="IAsyncAction"/> that completes when the load completes or fails.</returns>
         [DefaultOverload]
         [Overload("SetSourceUriAsync")]
@@ -322,7 +322,7 @@ namespace CommunityToolkit.WinUI.Lottie
             if (!factory.CanInstantiate)
             {
                 // The load did not produce any content. Throw an exception so the caller knows.
-                throw new ArgumentException("Failed to load animated visual.");
+                throw new ArgumentException(factory.LoadFailure ?? "Failed to load animated visual.");
             }
         }
 

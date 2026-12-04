@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer;
 using CommunityToolkit.WinUI.Lottie.CompMetadata;
 using CommunityToolkit.WinUI.Lottie.LottieData;
 using CommunityToolkit.WinUI.Lottie.LottieData.Optimization;
@@ -34,10 +35,8 @@ namespace CommunityToolkit.WinUI.Lottie
     /// </summary>
     abstract class Loader : IDisposable
     {
-        // TODO: we do not support versions above 14 in Lottie-Windows yet, only in LottieGen.
-        // Mostly this is because Lottie-Windows does not yet support custom AnimationControllers.
-        const uint c_maxUapContractVersion = 14u;
-        const uint c_maxWinAppSDKContractVersion = 14u;
+        // Keep the existing JSON translation profile. Compiled inputs already have a target.
+        const uint c_maxJsonContractVersion = 14u;
 
         // Identifies the bound property names in SourceMetadata.
         static readonly Guid s_propertyBindingNamesKey = new Guid("A115C46A-254C-43E6-A3C7-9DE516C3C3C8");
@@ -48,14 +47,13 @@ namespace CommunityToolkit.WinUI.Lottie
         /// Asynchonously loads an <see cref="AnimatedVisualFactory"/> that can be
         /// used to instantiate IAnimatedVisual instances.
         /// </summary>
-        /// <param name="jsonLoader">A delegate that asynchronously loads the JSON for
-        /// a Lottie file.</param>
+        /// <param name="streamLoader">A delegate that asynchronously opens the animation.</param>
         /// <param name="imageLoader">A delegate that loads images that support a Lottie file.</param>
         /// <param name="options">Options.</param>
         /// <returns>An <see cref="AnimatedVisualFactory"/> that can be used
         /// to instantiate IAnimatedVisual instances.</returns>
         private protected static async Task<AnimatedVisualFactory?> LoadAsync(
-            Func<Task<(string? name, Stream? stream)>> jsonLoader,
+            Func<Task<(string? name, Stream? stream)>> streamLoader,
             Loader imageLoader,
             LottieVisualOptions options)
         {
@@ -71,8 +69,7 @@ namespace CommunityToolkit.WinUI.Lottie
 
             try
             {
-                // Get the file name and JSON contents.
-                (var fileName, var jsonStream) = await jsonLoader();
+                (var fileName, var stream) = await streamLoader();
 
                 if (diagnostics is not null)
                 {
@@ -80,7 +77,7 @@ namespace CommunityToolkit.WinUI.Lottie
                     diagnostics.ReadTime = timeMeasurer.GetElapsedAndRestart();
                 }
 
-                if (jsonStream is null)
+                if (stream is null)
                 {
                     // Failed to load ...
                     return result;
@@ -91,11 +88,28 @@ namespace CommunityToolkit.WinUI.Lottie
                 LottieComposition? lottieComposition = null;
                 await Task.Run(() =>
                 {
+                    // A caller-supplied stream or HTTP response need not have a name or support seeking.
+                    var prefix = AnimationInput.ReadPrefix(stream);
+                    if (AnimationInput.IsCompiled(fileName, prefix))
+                    {
+                        var compiled = AnimationInput.ReadCompiled(stream, prefix, GetCurrentUapVersion());
+                        result.SetDimensions(compiled.Width, compiled.Height, compiled.Duration);
+                        result.SetRootVisual(compiled.RootVisual, compiled.ThemingPropertySet);
+                        if (diagnostics is not null)
+                        {
+                            diagnostics.RootVisual = compiled.RootVisual;
+                            diagnostics.RequiredUapVersion = compiled.RequiredUapVersion;
+                        }
+
+                        return;
+                    }
+
                     lottieComposition =
                         LottieCompositionReader.ReadLottieCompositionFromJsonStream(
-                            jsonStream,
+                            stream,
                             LottieCompositionReader.Options.IgnoreMatchNames,
-                            out var readerIssues);
+                            out var readerIssues,
+                            prefix);
 
                     if (lottieComposition is not null && options.HasFlag(LottieVisualOptions.Optimize))
                     {
@@ -115,7 +129,7 @@ namespace CommunityToolkit.WinUI.Lottie
 
                 if (lottieComposition is null)
                 {
-                    // Failed to load...
+                    // A compiled graph needs no JSON validation, translation, or optimization.
                     return result;
                 }
 
@@ -154,14 +168,7 @@ namespace CommunityToolkit.WinUI.Lottie
                         {
                             TranslatePropertyBindings = makeColorsBindable,
                             GenerateColorBindings = makeColorsBindable,
-#if WINAPPSDK
-                            // The WindowsAppSDK has access to the latest APIs, and should not use
-                            // fallback APIs based on which OS the app is running on. In the future
-                            // Lottie might be able to target specific WinAppSDK versions.
-                            TargetUapVersion = c_maxWinAppSDKContractVersion,
-#else
-                            TargetUapVersion = GetCurrentUapVersion(),
-#endif
+                            TargetUapVersion = Math.Min(GetCurrentUapVersion(), c_maxJsonContractVersion),
                         });
 
                     wincompDataRootVisual = translationResult.RootVisual;
@@ -211,6 +218,14 @@ namespace CommunityToolkit.WinUI.Lottie
                     return result;
                 }
             }
+            catch (FlatBufferFormatException e)
+            {
+                result.LoadFailure = e.Message;
+                if (diagnostics is not null)
+                {
+                    diagnostics.LottieValidationIssues = new[] { new Issue("LCMP", e.Message) };
+                }
+            }
             catch
             {
                 // Swallow exceptions. There's nowhere to report them.
@@ -225,13 +240,17 @@ namespace CommunityToolkit.WinUI.Lottie
         static IReadOnlyList<Issue> ToIssues(IEnumerable<TranslationIssue> issues)
             => issues.Select(issue => new Issue(code: issue.Code, description: issue.Description)).ToArray();
 
-#if !WINAPPSDK
         /// <summary>
         /// Gets the highest UAP version supported by the current process.
         /// </summary>
         /// <returns>The highest UAP version supported by the current process.</returns>
         static uint GetCurrentUapVersion()
         {
+#if WINAPPSDK
+            // Microsoft.UI.Composition ships with the Windows App SDK. It includes
+            // the custom controllers that LottieGen associates with UAP 15.
+            return 15;
+#else
             // Start testing on version 2. We know that at least version 1 is supported because
             // we are running in UAP code.
             var versionToTest = 1u;
@@ -243,12 +262,10 @@ namespace CommunityToolkit.WinUI.Lottie
                 versionToTest++;
             }
 
-            versionToTest = Math.Min(versionToTest, c_maxUapContractVersion);
-
             // Query failed on versionToTest. Return the previous version.
             return versionToTest;
-        }
 #endif
+        }
 
         // Specializes the Stopwatch to do just the one thing we need of it - get the time
         // elapsed since the last call then restart the Stopwatch to start measuring again.

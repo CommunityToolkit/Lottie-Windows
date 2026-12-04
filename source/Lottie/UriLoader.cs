@@ -52,13 +52,13 @@ namespace CommunityToolkit.WinUI.Lottie
                 var loader = new UriLoader(imageLoader);
 
                 return await Loader.LoadAsync(
-                    () => GetJsonStreamAsync(uri),
+                    () => GetStreamAsync(uri),
                     loader,
                     options);
             }
         }
 
-        static async Task<(string?, Stream?)> GetJsonStreamAsync(Uri uri)
+        static async Task<(string?, Stream?)> GetStreamAsync(Uri uri)
         {
             var absoluteUri = Uris.GetAbsoluteUri(uri);
             if (absoluteUri is not null)

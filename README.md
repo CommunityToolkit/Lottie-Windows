@@ -35,7 +35,7 @@ There are **two** options to integrate Lottie animations into your **WinUI 3** o
         xmlns:lottie="using:CommunityToolkit.WinUI.Lottie"
         ...
         <AnimatedVisualPlayer>
-            <lottie:LottieVisualSource UriSource="<asset path or web link to a json file>" />
+            <lottie:LottieVisualSource UriSource="ms-appx:///Assets/Spinner.lcomp" />
         </AnimatedVisualPlayer>
     ```
     or for UWP project:
@@ -45,9 +45,19 @@ There are **two** options to integrate Lottie animations into your **WinUI 3** o
         xmlns:lottie="using:CommunityToolkit.WinUI.Lottie"
         ...
         <muxc:AnimatedVisualPlayer>
-            <lottie:LottieVisualSource UriSource="<asset path or web link to a json file>" />
+            <lottie:LottieVisualSource UriSource="ms-appx:///Assets/Spinner.lcomp" />
         </muxc:AnimatedVisualPlayer>
     ```
+   Use the same `UriSource` for a `.json` asset. To precompile it, run
+   `LottieGen -InputFile Spinner.json -Language flatbuffer -WinUIVersion 3.0`
+   (use `2.8` for WinUI 2/UWP) and include the resulting `.lcomp` as app **Content**.
+   The managed player reads the compiled composition without translating JSON at runtime;
+   no generated C# or native reader package is needed. If LottieGen produces several
+   [UAP variants](source/LottieFlatbuffer/README.md#consumers), point the player at the
+   file compatible with your target. It does not search for fallback files.
+   The `ms-appx` examples use package assets. In an unpackaged WinUI 3 app,
+   load a local file with `await source.SetSourceAsync(storageFile)` or pass an input stream.
+
 **Option #2, using codegen (recommended)**
 1. Install codegen tool using `dotnet tool install lottiegen` in powershell
 2.  Run codegen tool `lottiegen -InputFile MyAnimation.json -Language cs -WinUIVersion 3.0`

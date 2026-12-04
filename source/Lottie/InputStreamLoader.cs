@@ -44,12 +44,12 @@ namespace CommunityToolkit.WinUI.Lottie
 
             var loader = new InputStreamLoader(imageLoader, inputStream);
             return await Loader.LoadAsync(
-                loader.GetJsonStreamAsync,
+                loader.GetStreamAsync,
                 loader,
                 options);
         }
 
-        Task<(string?, Stream?)> GetJsonStreamAsync()
+        Task<(string?, Stream?)> GetStreamAsync()
         {
             return Task.FromResult(((string?)string.Empty, (Stream?)_inputStream.AsStreamForRead()));
         }

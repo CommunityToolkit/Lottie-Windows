@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <CompDataFlatbufferReaderImported>true</CompDataFlatbufferReaderImported>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)CompDataFlatbufferRuntime.projitems"
+          Condition="'$(CompDataFlatbufferRuntimeImported)' != 'true'" Label="Shared" />
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)CompositionDeserializer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CompositionReadResult.cs" />
+  </ItemGroup>
+</Project>

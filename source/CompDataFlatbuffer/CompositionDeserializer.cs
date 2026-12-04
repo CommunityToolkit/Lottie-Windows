@@ -8,7 +8,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using CommunityToolkit.WinUI.Lottie.WinCompData;
-using CommunityToolkit.WinUI.Lottie.WinCompData.MetaData;
 using CommunityToolkit.WinUI.Lottie.WinCompData.Mgc;
 using CommunityToolkit.WinUI.Lottie.WinCompData.Mgce;
 using CommunityToolkit.WinUI.Lottie.WinCompData.Mgcg;
@@ -21,15 +20,9 @@ using Wui = CommunityToolkit.WinUI.Lottie.WinCompData.Wui;
 namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 {
     /// <summary>
-    /// Rebuilds a WinCompData object graph from a FlatBuffer produced by
-    /// <see cref="CompositionSerializer"/>.
+    /// Rebuilds a WinCompData object graph from an LCMP FlatBuffer.
     /// </summary>
     /// <remarks>
-    /// This is the managed counterpart of the native interpreter. It exists so that the
-    /// wire format can be tested by round tripping a graph through it and comparing the
-    /// result with the original, which is a much stronger check than testing the
-    /// serializer alone.
-    /// <para/>
     /// Expressions are stored in the buffer as text - which is all that
     /// Windows.UI.Composition itself accepts - so the static type of an expression tree
     /// is not preserved. Rebuilt expressions are "asserted" expressions with the same
@@ -45,9 +38,17 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         // read so that a short buffer is reported as a format error.
         const int MinimumBufferLength = 8;
 
+        // Separate budgets: a small verified buffer can alias the same table, vector
+        // or string many times. Its physical size does not bound the realized graph.
+        internal const int MaximumBufferLength = 64 * 1024 * 1024;
+        const int MaximumNodes = 100_000;
+        const int MaximumDepth = 128;
+        readonly Traversal _traversal = new Traversal();
+
         readonly Compositor _compositor = new Compositor();
+        readonly bool _forPlayback;
         readonly Fb.LottieComposition _root;
-        readonly string[] _strings;
+        readonly string?[] _strings;
 
         // Realization caches. These are indexed identically to the node vectors in the
         // buffer, so looking up an already realized node is an array index rather than a
@@ -68,16 +69,25 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         readonly CompositionPropertySet?[] _propertySets;
         readonly AnimationController?[] _controllers;
 
-        CompositionDeserializer(Fb.LottieComposition root)
+        int _remainingElements = 500_000;
+        int _remainingPayloadBytes = MaximumBufferLength;
+        int _remainingTextCharacters = MaximumBufferLength;
+
+        CompositionDeserializer(Fb.LottieComposition root, bool forPlayback)
         {
             _root = root;
+            _forPlayback = forPlayback;
 
-            _strings = new string[root.StringsLength];
-            for (var i = 0; i < _strings.Length; i++)
+            if (checked(root.StringsLength + root.VisualsLength + root.ShapesLength +
+                root.GeometriesLength + root.CanvasGeometriesLength + root.BrushesLength +
+                root.GradientStopsLength + root.ViewBoxesLength + root.ClipsLength +
+                root.ShadowsLength + root.SurfacesLength + root.EffectsLength + root.EasingsLength +
+                root.AnimationsLength + root.PropertySetsLength + root.ControllersLength) > MaximumNodes)
             {
-                _strings[i] = root.Strings(i) ?? string.Empty;
+                throw new FlatBufferFormatException("The composition contains too many nodes.");
             }
 
+            _strings = new string?[root.StringsLength];
             _visuals = new Visual?[root.VisualsLength];
             _shapes = new CompositionShape?[root.ShapesLength];
             _geometries = new CompositionGeometry?[root.GeometriesLength];
@@ -98,28 +108,60 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         /// <summary>
         /// Rebuilds the graph described by a FlatBuffer.
         /// </summary>
-        /// <param name="bytes">A buffer produced by <see cref="CompositionSerializer"/>.</param>
+        /// <param name="bytes">A serialized composition.</param>
         /// <returns>The root visual of the rebuilt graph.</returns>
         /// <exception cref="FlatBufferFormatException">The buffer is not a well formed composition.</exception>
         public static Visual Deserialize(ReadOnlySpan<byte> bytes)
         {
-            // The buffer is untrusted, so it is fully verified before any of it is read.
-            var buffer = new ByteBuffer(bytes.ToArray());
+            CheckLength(bytes.Length);
+            return Read(bytes.ToArray(), false, reader => reader.RootVisual());
+        }
 
-            if (bytes.Length < MinimumBufferLength ||
-                !Fb.LottieComposition.LottieCompositionBufferHasIdentifier(buffer))
+        // Borrow the loader's bytes synchronously for both graph and metadata. No
+        // generated table or buffer reference escapes this call.
+        internal static CompositionReadResult DeserializeForPlayback(byte[] bytes, uint supportedUapVersion)
+            => Read(bytes, true, reader =>
             {
-                throw new FlatBufferFormatException("The buffer is not a composition.");
-            }
+                var requiredVersion = reader._root.RequiredUapVersion;
+                if (requiredVersion > supportedUapVersion)
+                {
+                    throw new FlatBufferFormatException($"This animation requires UAP contract {requiredVersion}; the player supports {supportedUapVersion}. Select a compatible .lcomp variant.");
+                }
 
-            // Verification proves that the buffer is structurally sound, but it cannot
-            // prove that the indices stored in it point at the right things. Neither the
-            // verifier nor the reader reports a malformed buffer purely by returning
-            // false; both also throw. Everything is therefore done inside this handler so
-            // that a corrupt buffer always surfaces as a format error and never as an
-            // exception that a caller could not have anticipated. Reading past the end of
-            // the buffer is not a safety problem because ByteBuffer is bounds checked;
-            // the only thing being corrected here is the type of the exception.
+                var metadata = Require(reader._root.Metadata, "playback metadata table");
+                if (!IsDimension(metadata.Width) || !IsDimension(metadata.Height) || metadata.DurationTicks <= 0)
+                {
+                    throw new FlatBufferFormatException("Playback requires finite positive dimensions and a positive duration.");
+                }
+
+                var root = reader.RootVisual();
+                var theme = reader.GetPropertySet(metadata.ThemingPropertySet);
+                if (theme?.Owner is not null)
+                {
+                    throw new FlatBufferFormatException("The theme must be a standalone property set.");
+                }
+
+                return new CompositionReadResult(root, metadata.Width, metadata.Height, TimeSpan.FromTicks(metadata.DurationTicks),
+                    requiredVersion, theme);
+            });
+
+        static bool IsDimension(float value) => value > 0 && !float.IsInfinity(value);
+
+        Visual RootVisual() => GetVisual(_root.RootVisual)
+            ?? throw new FlatBufferFormatException("The composition has no root visual.");
+
+        static void CheckLength(int length)
+        {
+            if (length < MinimumBufferLength || length > MaximumBufferLength)
+            {
+                throw new FlatBufferFormatException("Invalid composition buffer length.");
+            }
+        }
+
+        static T Read<T>(byte[] bytes, bool forPlayback, Func<CompositionDeserializer, T> read)
+        {
+            CheckLength(bytes?.Length ?? 0);
+            var buffer = new ByteBuffer(bytes!);
             try
             {
                 if (!Fb.LottieComposition.VerifyLottieComposition(buffer))
@@ -135,10 +177,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                         $"The composition requires reader version {root.MinReaderVersion}; this reader supports version {Format.Version}.");
                 }
 
-                var deserializer = new CompositionDeserializer(root);
-                var rootVisual = deserializer.GetVisual(root.RootVisual);
-
-                return rootVisual ?? throw new FlatBufferFormatException("The composition has no root visual.");
+                return read(new CompositionDeserializer(root, forPlayback));
             }
             catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or
                                           InvalidOperationException or OverflowException or
@@ -157,11 +196,145 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             => value ?? throw new FlatBufferFormatException($"A {what} is missing.");
 
         string? GetString(uint index)
-            => index == Format.NullIndex
-                ? null
-                : index < (uint)_strings.Length
-                    ? _strings[index]
-                    : throw new FlatBufferFormatException($"String index {index} is out of range.");
+        {
+            if (index == Format.NullIndex)
+            {
+                return null;
+            }
+
+            if (index >= (uint)_strings.Length)
+            {
+                throw new FlatBufferFormatException($"String index {index} is out of range.");
+            }
+
+            if (_strings[index] is not string result)
+            {
+                // The generated vector-of-strings accessor has no byte-length API.
+                // Charge the verified UTF-8 length *before* allocating the UTF-16 string.
+                var buffer = _root.ByteBuffer;
+                var table = new Table(buffer.GetInt(buffer.Position) + buffer.Position, buffer);
+                const int stringsVtableOffset = 12;
+                var start = table.__indirect(table.__vector(table.__offset(stringsVtableOffset)) + ((int)index * 4));
+                var length = buffer.GetInt(start);
+                Charge(ref _remainingPayloadBytes, length);
+                _strings[index] = result = buffer.GetStringUTF8(start + sizeof(int), length);
+            }
+
+            // Shared keys and URIs still incur work (hashing, comparing, parsing)
+            // on each use even though the decoded string itself is cached.
+            Charge(ref _remainingTextCharacters, result.Length);
+            return result;
+        }
+
+        static int Charge(ref int remaining, int count)
+        {
+            if ((uint)count > (uint)remaining)
+            {
+                throw new FlatBufferFormatException("The composition exceeds the managed reader's allocation budget.");
+            }
+
+            remaining -= count;
+            return count;
+        }
+
+        int Elements(int count) => Charge(ref _remainingElements, count);
+
+        // The serializer stores node edges as integer indices. FlatBuffers table
+        // verification therefore says nothing about their depth or cycles. Remember
+        // completed subtree heights too: building a chain leaf-first must not bypass
+        // the depth limit merely because each individual lookup hits a cache.
+        enum TraversalKind
+        {
+            None,
+            Visual,
+            Shape,
+            Brush,
+            Surface,
+            Animation,
+            CanvasGeometry,
+        }
+
+        sealed class Traversal
+        {
+            readonly Dictionary<(TraversalKind, uint), int> _heights = new Dictionary<(TraversalKind, uint), int>();
+            readonly int[] _children = new int[MaximumDepth];
+            int _depth;
+
+            public Visit Enter(TraversalKind kind = TraversalKind.None, uint index = 0, bool allowBackReference = false)
+            {
+                if (kind != TraversalKind.None && _heights.TryGetValue((kind, index), out var height))
+                {
+                    if (height == 0)
+                    {
+                        if (allowBackReference)
+                        {
+                            return default;
+                        }
+
+                        throw new FlatBufferFormatException("The composition contains a cyclic node dependency.");
+                    }
+
+                    Include(height);
+                    return default;
+                }
+
+                if (_depth == MaximumDepth)
+                {
+                    throw new FlatBufferFormatException("The composition graph is too deep.");
+                }
+
+                if (kind != TraversalKind.None)
+                {
+                    _heights.Add((kind, index), 0);
+                }
+
+                _children[_depth++] = 0;
+                return new Visit(this, kind, index);
+            }
+
+            void Include(int height)
+            {
+                if (_depth + height > MaximumDepth)
+                {
+                    throw new FlatBufferFormatException("The composition graph is too deep.");
+                }
+
+                if (_depth != 0)
+                {
+                    _children[_depth - 1] = Math.Max(_children[_depth - 1], height);
+                }
+            }
+
+            public readonly struct Visit : IDisposable
+            {
+                readonly Traversal? _owner;
+                readonly TraversalKind _kind;
+                readonly uint _index;
+
+                internal Visit(Traversal owner, TraversalKind kind, uint index)
+                {
+                    _owner = owner;
+                    _kind = kind;
+                    _index = index;
+                }
+
+                public void Dispose()
+                {
+                    if (_owner is null)
+                    {
+                        return;
+                    }
+
+                    var height = 1 + _owner._children[--_owner._depth];
+                    if (_kind != TraversalKind.None)
+                    {
+                        _owner._heights[(_kind, _index)] = height;
+                    }
+
+                    _owner.Include(height);
+                }
+            }
+        }
 
         string GetRequiredString(uint index)
             => GetString(index) ?? throw new FlatBufferFormatException("A required string is missing.");
@@ -180,6 +353,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             }
 
             var value = source.Value;
+            using var visit = _traversal.Enter();
 
             target.Comment = GetString(value.Comment);
 
@@ -192,7 +366,15 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             // Animations are started last, because setting a property stops any animation
             // that is running on it.
-            for (var i = 0; i < value.AnimatorsLength; i++)
+            // StartAnimation scans previous animators to stop matching subchannels.
+            var animatorCount = value.AnimatorsLength;
+            if (animatorCount > 256)
+            {
+                throw new FlatBufferFormatException("Too many animators on one composition object.");
+            }
+
+            Elements(animatorCount);
+            for (var i = 0; i < animatorCount; i++)
             {
                 var animator = Require(value.Animators(i), "animator");
                 var property = GetRequiredString(animator.Property);
@@ -214,6 +396,17 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 {
                     throw new FlatBufferFormatException(
                         $"Animator '{property}' gives a controller to an expression animation.");
+                }
+
+                // StartAnimation clones unfrozen key frames and reference parameters.
+                if (!animation.IsFrozen)
+                {
+                    Elements(animation.ReferenceParameters.Count + ((animation as KeyFrameAnimation_)?.KeyFrameCount ?? 0));
+                }
+
+                if (property.Length > 1024)
+                {
+                    throw new FlatBufferFormatException("Animator property name is too long.");
                 }
 
                 var created = target.StartAnimation(property, animation, customController);
@@ -286,8 +479,13 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Property set index {index} is out of range.");
             }
 
-            if (_propertySets[index] is not null)
+            if (_propertySets[index] is CompositionPropertySet existing)
             {
+                if (!ReferenceEquals(existing, propertySet))
+                {
+                    throw new FlatBufferFormatException("A property set has conflicting owners.");
+                }
+
                 return;
             }
 
@@ -295,13 +493,16 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             var table = Require(_root.PropertySets((int)index), "property set");
 
-            for (var i = 0; i < table.ValuesLength; i++)
+            var count = Elements(table.ValuesLength);
+            for (var i = 0; i < count; i++)
             {
                 var value = Require(table.Values(i), "property value");
                 var name = GetRequiredString(value.Name);
 
                 switch (value.Type)
                 {
+                    case Fb.PropertyValueType.None:
+                        break;
                     case Fb.PropertyValueType.Color:
                         propertySet.InsertColor(name, ToColor(Require(value.Color, "color")));
                         break;
@@ -317,6 +518,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     case Fb.PropertyValueType.Vector4:
                         propertySet.InsertVector4(name, ToVector4(value.Vector));
                         break;
+                    default:
+                        throw new FlatBufferFormatException($"Unsupported property value type {value.Type}.");
                 }
             }
 
@@ -346,7 +549,12 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 else
                 {
                     // Realizing the owner realizes its property set as a side effect.
-                    GetObjectReference(table.Owner);
+                    var owner = GetObjectReference(table.Owner)
+                        ?? throw new FlatBufferFormatException("A property set owner is missing.");
+
+                    // A descendant's expression can reference the parent's property
+                    // set before the parent's InitializeCompositionObject runs.
+                    RealizePropertySet(index, owner.Properties);
                 }
             }
 
@@ -365,17 +573,20 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             var category = Format.UnpackCategory(reference);
             var index = (uint)Format.UnpackIndex(reference);
+            using var visit = _traversal.Enter();
 
+            // A parameter may refer back to a live, partially initialized object.
+            // Structural children must go through traversal checks even on cache hits.
             return category switch
             {
-                Fb.ObjectCategory.Visual => GetVisual(index),
-                Fb.ObjectCategory.Shape => GetShape(index),
+                Fb.ObjectCategory.Visual => GetVisual(index, reference: true),
+                Fb.ObjectCategory.Shape => GetShape(index, reference: true),
                 Fb.ObjectCategory.Geometry => GetGeometry(index),
-                Fb.ObjectCategory.Brush => GetBrush(index),
-                Fb.ObjectCategory.Animation => GetAnimation(index),
+                Fb.ObjectCategory.Brush => GetBrush(index, reference: true),
+                Fb.ObjectCategory.Animation => GetAnimation(index, reference: true),
                 Fb.ObjectCategory.Easing => GetEasing(index),
                 Fb.ObjectCategory.PropertySet => GetPropertySet(index),
-                Fb.ObjectCategory.Surface => GetSurface(index) as CompositionObject,
+                Fb.ObjectCategory.Surface => GetSurface(index, reference: true) as CompositionObject,
                 Fb.ObjectCategory.Clip => GetClip(index),
                 Fb.ObjectCategory.Controller => GetController(index),
                 Fb.ObjectCategory.Shadow => GetShadow(index),
@@ -388,7 +599,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         // ---------------------------------------------------------------------
         // Nodes.
         // ---------------------------------------------------------------------
-        Visual? GetVisual(uint index)
+        Visual? GetVisual(uint index, bool reference = false)
         {
             if (index == Format.NullIndex)
             {
@@ -400,6 +611,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Visual index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.Visual, index, reference && _visuals[index] is not null);
             if (_visuals[index] is Visual cached)
             {
                 return cached;
@@ -436,7 +648,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             if (result is ContainerVisual container)
             {
-                for (var i = 0; i < table.ChildrenLength; i++)
+                var count = Elements(table.ChildrenLength);
+                for (var i = 0; i < count; i++)
                 {
                     container.Children.Add(
                         GetVisual(table.Children(i))
@@ -447,7 +660,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             switch (result)
             {
                 case ShapeVisual shapeVisual:
-                    for (var i = 0; i < table.ShapesLength; i++)
+                    var count = Elements(table.ShapesLength);
+                    for (var i = 0; i < count; i++)
                     {
                         shapeVisual.Shapes.Add(
                             GetShape(table.Shapes(i))
@@ -469,7 +683,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             return result;
         }
 
-        CompositionShape? GetShape(uint index)
+        CompositionShape? GetShape(uint index, bool reference = false)
         {
             if (index == Format.NullIndex)
             {
@@ -481,6 +695,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Shape index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.Shape, index, reference && _shapes[index] is not null);
             if (_shapes[index] is CompositionShape cached)
             {
                 return cached;
@@ -506,7 +721,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             switch (result)
             {
                 case CompositionContainerShape containerShape:
-                    for (var i = 0; i < table.ShapesLength; i++)
+                    var shapeCount = Elements(table.ShapesLength);
+                    for (var i = 0; i < shapeCount; i++)
                     {
                         containerShape.Shapes.Add(
                             GetShape(table.Shapes(i))
@@ -521,7 +737,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     spriteShape.IsStrokeNonScaling = table.IsStrokeNonScaling;
                     spriteShape.StrokeDashOffset = table.StrokeDashOffset;
 
-                    for (var i = 0; i < table.StrokeDashArrayLength; i++)
+                    var dashCount = Elements(table.StrokeDashArrayLength);
+                    for (var i = 0; i < dashCount; i++)
                     {
                         spriteShape.StrokeDashArray.Add(table.StrokeDashArray(i));
                     }
@@ -614,7 +831,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             return result;
         }
 
-        CompositionBrush? GetBrush(uint index)
+        CompositionBrush? GetBrush(uint index, bool reference = false)
         {
             if (index == Format.NullIndex)
             {
@@ -626,6 +843,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Brush index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.Brush, index, reference && _brushes[index] is not null);
             if (_brushes[index] is CompositionBrush cached)
             {
                 return cached;
@@ -658,7 +876,9 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 case Fb.BrushKind.Effect:
                     var effect = GetEffect(table.Effect)
                         ?? throw new FlatBufferFormatException("An effect brush has no effect.");
-                    result = CompositionEffectFactory.GetFactoryCached(effect).CreateBrush();
+
+                    // Do not add input-controlled effects to the global factory cache.
+                    result = _compositor.CreateEffectFactory(effect).CreateBrush();
                     break;
                 default:
                     throw new FlatBufferFormatException($"Unsupported brush kind {table.Kind}.");
@@ -676,7 +896,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     maskBrush.Mask = GetBrush(table.Mask);
                     break;
                 case CompositionEffectBrush effectBrush:
-                    for (var i = 0; i < table.SourceParametersLength; i++)
+                    var parameterCount = Elements(table.SourceParametersLength);
+                    for (var i = 0; i < parameterCount; i++)
                     {
                         var parameter = Require(table.SourceParameters(i), "source parameter");
                         effectBrush.SetSourceParameter(
@@ -693,7 +914,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 gradientBrush.AnchorPoint = ToVector2(table.AnchorPoint);
                 gradientBrush.CenterPoint = ToVector2(table.CenterPoint);
 
-                for (var i = 0; i < table.ColorStopsLength; i++)
+                var stopCount = Elements(table.ColorStopsLength);
+                for (var i = 0; i < stopCount; i++)
                 {
                     gradientBrush.ColorStops.Add(
                         GetGradientStop(table.ColorStops(i))
@@ -886,7 +1108,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             return result;
         }
 
-        ICompositionSurface? GetSurface(uint index)
+        ICompositionSurface? GetSurface(uint index, bool reference = false)
         {
             if (index == Format.NullIndex)
             {
@@ -898,6 +1120,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Surface index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.Surface, index, reference && _surfaces[index] is not null);
             if (_surfaces[index] is ICompositionSurface cached)
             {
                 return cached;
@@ -923,12 +1146,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     return fromUri;
 
                 case Fb.SurfaceKind.LoadedImageFromStream:
-                    var bytes = new byte[table.BytesLength];
-                    for (var i = 0; i < bytes.Length; i++)
-                    {
-                        bytes[i] = table.Bytes(i);
-                    }
-
+                    Charge(ref _remainingPayloadBytes, table.BytesLength);
+                    var bytes = table.GetBytesArray() ?? Array.Empty<byte>();
                     var fromStream = LoadedImageSurface.StartLoadFromStream(bytes);
                     _surfaces[index] = fromStream;
                     return fromStream;
@@ -957,8 +1176,9 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             var table = Require(_root.Effects((int)index), "effect");
 
-            var sources = new List<CompositionEffectSourceParameter>(table.SourcesLength);
-            for (var i = 0; i < table.SourcesLength; i++)
+            var count = Elements(table.SourcesLength);
+            var sources = new List<CompositionEffectSourceParameter>(count);
+            for (var i = 0; i < count; i++)
             {
                 sources.Add(new CompositionEffectSourceParameter(GetRequiredString(table.Sources(i))));
             }
@@ -1027,7 +1247,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             return result;
         }
 
-        CompositionAnimation? GetAnimation(uint index)
+        CompositionAnimation? GetAnimation(uint index, bool reference = false)
         {
             if (index == Format.NullIndex)
             {
@@ -1039,6 +1259,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Animation index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.Animation, index, reference && _animations[index] is not null);
             if (_animations[index] is CompositionAnimation cached)
             {
                 return cached;
@@ -1055,7 +1276,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
 
             result.Target = GetString(table.Target);
 
-            for (var i = 0; i < table.ReferenceParametersLength; i++)
+            var count = Elements(table.ReferenceParametersLength);
+            for (var i = 0; i < count; i++)
             {
                 var parameter = Require(table.ReferenceParameters(i), "reference parameter");
                 result.SetReferenceParameter(
@@ -1065,6 +1287,13 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
             }
 
             InitializeCompositionObject(result, table.Base);
+            if (_forPlayback)
+            {
+                // The wire graph is complete and won't be reconfigured. Preserve
+                // shared animation identity rather than cloning it at every binding.
+                result.Freeze();
+            }
+
             return result;
         }
 
@@ -1090,9 +1319,25 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     (CompositionColorSpace)table.InterpolationColorSpace.Value;
             }
 
-            for (var i = 0; i < table.KeyFramesLength; i++)
+            var count = Elements(table.KeyFramesLength);
+            var highestProgress = 0f;
+            for (var i = 0; i < count; i++)
             {
-                InsertKeyFrame(result, Require(table.KeyFrames(i), "key frame"));
+                var frame = Require(table.KeyFrames(i), "key frame");
+                if (float.IsNaN(frame.Progress))
+                {
+                    throw new FlatBufferFormatException("Invalid key frame progress.");
+                }
+
+                // WinCompData stores frames in a SortedList. Serialized tracks are
+                // ordered; charge for shifting prior entries when an input isn't.
+                if (frame.Progress < highestProgress)
+                {
+                    Elements(i);
+                }
+
+                highestProgress = Math.Max(highestProgress, frame.Progress);
+                InsertKeyFrame(result, frame);
             }
 
             return result;
@@ -1180,6 +1425,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                 throw new FlatBufferFormatException($"Canvas geometry index {index} is out of range.");
             }
 
+            using var visit = _traversal.Enter(TraversalKind.CanvasGeometry, index);
             if (_canvasGeometries[index] is CanvasGeometry cached)
             {
                 return cached;
@@ -1208,7 +1454,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     break;
 
                 case Fb.CanvasGeometryKind.Group:
-                    var geometries = new CanvasGeometry[table.GeometriesLength];
+                    var geometries = new CanvasGeometry[Elements(table.GeometriesLength)];
                     for (var i = 0; i < geometries.Length; i++)
                     {
                         geometries[i] = GetCanvasGeometry(table.Geometries(i))
@@ -1243,7 +1489,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
         }
 
         // Replays the flattened opcode and operand streams of a path.
-        static CanvasGeometry CreatePath(Fb.CanvasGeometry table)
+        CanvasGeometry CreatePath(Fb.CanvasGeometry table)
         {
             using var builder = new CanvasPathBuilder(null);
             builder.SetFilledRegionDetermination((CanvasFilledRegionDetermination)table.FillRule);
@@ -1255,7 +1501,8 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer
                     ? table.Operands(operand++)
                     : throw new FlatBufferFormatException("A path ran out of operands.");
 
-            for (var i = 0; i < table.OpsLength; i++)
+            var count = Elements(table.OpsLength);
+            for (var i = 0; i < count; i++)
             {
                 switch ((Fb.PathOp)table.Ops(i))
                 {

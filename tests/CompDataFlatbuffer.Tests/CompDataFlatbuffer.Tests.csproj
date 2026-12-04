@@ -30,6 +30,7 @@
   <Import Project="$(_SourceDir)WinUIXamlMediaData\WinUIXamlMediaData.projitems" Label="Shared" />
 
   <ItemGroup>
+    <Compile Include="$(_SourceDir)Lottie\AnimationInput.cs" Link="AnimationInput.cs" />
     <ProjectReference Include="..\..\LottieGen\DotnetTool\LottieGen.csproj" />
   </ItemGroup>
 

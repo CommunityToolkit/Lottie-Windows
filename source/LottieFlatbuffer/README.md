@@ -82,6 +82,7 @@ the `Google.FlatBuffers` NuGet references, then regenerating the bindings.
 | --- | --- |
 | `source/CompDataFlatbuffer/CompositionSerializer.cs` | Writes a graph |
 | `source/CompDataFlatbuffer/CompositionDeserializer.cs` | Reads one back, in C# |
+| `LottieVisualSource` | Loads a compiled graph for managed `AnimatedVisualPlayer` playback |
 | `source/LottieRuntime` | Reads one back using statically compiled WinUI 2 or WinUI 3 C++/WinRT source |
 | `LottieGen -Language flatbuffer` | Produces a `.lcomp` file |
 | `tests/CompDataFlatbuffer.Tests` | Asserts a graph survives the round trip unchanged |
@@ -89,4 +90,8 @@ the `Google.FlatBuffers` NuGet references, then regenerating the bindings.
 When the requested UAP range needs different translated graphs, LottieGen writes
 one `.lcomp` file per range. The file names contain the supported range, such as
 `.uap12-plus.lcomp` or `.uap7-11.lcomp`; the consumer selects the appropriate
-variant before calling the native reader.
+variant before passing it to `LottieVisualSource` or the native reader.
+
+The managed reader accepts files up to 64 MiB and bounds graph depth, node
+count, and expanded data. These are reader limits, not changes to the wire
+format. Managed playback also requires positive dimensions and duration.

@@ -4,14 +4,13 @@
 
 #nullable enable
 
-#define ReuseExpressionAnimation
-
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Graphics.Canvas.Geometry;
 using Windows.Graphics.Effects;
@@ -40,18 +39,11 @@ namespace CommunityToolkit.WinUI.Lottie
         readonly Wc.Compositor _c;
         readonly Dictionary<object, object> _cache = new Dictionary<object, object>(new ReferenceEqualsComparer());
         readonly Func<Uri, Wc.ICompositionSurface?>? _surfaceResolver;
-#if ReuseExpressionAnimation
-        // The one and only ExpressionAnimation - reset and reparameterized for each time we need one.
-        readonly Wc.ExpressionAnimation _expressionAnimation;
-#endif
 
         public Instantiator(Wc.Compositor compositor, Func<Uri, Wc.ICompositionSurface?>? surfaceResolver)
         {
             _c = compositor;
             _surfaceResolver = surfaceResolver;
-#if ReuseExpressionAnimation
-            _expressionAnimation = _c.CreateExpressionAnimation();
-#endif
         }
 
         public Wc.CompositionObject GetInstance(Wd.CompositionObject obj) => GetCompositionObject(obj);
@@ -254,7 +246,11 @@ namespace CommunityToolkit.WinUI.Lottie
             where T : Wc.KeyFrameAnimation
         {
             CacheAndInitializeAnimation(source, target);
-            target.Duration = source.Duration;
+            if (source.Duration != TimeSpan.Zero)
+            {
+                target.Duration = source.Duration;
+            }
+
             return target;
         }
 
@@ -345,6 +341,11 @@ namespace CommunityToolkit.WinUI.Lottie
                 result.Brush = GetCompositionBrush(obj.Brush);
             }
 
+            if (obj.Shadow is not null)
+            {
+                result.Shadow = GetCompositionShadow(obj.Shadow);
+            }
+
             InitializeContainerVisual(obj, result);
             StartAnimations(obj, result);
             return result;
@@ -402,26 +403,18 @@ namespace CommunityToolkit.WinUI.Lottie
             foreach (var animator in source.Animators)
             {
                 var animation = GetCompositionAnimation(animator.Animation);
-                if (animator.Controller is null || !animator.Controller.IsCustom)
+                var controller = animator.Controller;
+                if (controller is { IsCustom: true })
                 {
-                    target.StartAnimation(animator.AnimatedProperty, animation);
-                    var controller = animator.Controller;
-                    if (controller is not null)
-                    {
-                        var animationController = GetAnimationController(controller);
-                        if (controller.IsPaused)
-                        {
-                            animationController.Pause();
-                        }
-                    }
+                    target.StartAnimation(animator.AnimatedProperty, animation, GetAnimationController(controller));
                 }
                 else
                 {
-                    throw new InvalidOperationException("LottieViewer and Instantiator does not support custom AnimationControllers yet");
-                    /*
-                    We should retarget to SDK 22621 to support this
-                    target.StartAnimation(animator.AnimatedProperty, animation, GetAnimationController(animator.Controller));
-                    */
+                    target.StartAnimation(animator.AnimatedProperty, animation);
+                    if (controller is not null)
+                    {
+                        GetAnimationController(controller);
+                    }
                 }
             }
         }
@@ -435,21 +428,34 @@ namespace CommunityToolkit.WinUI.Lottie
 
             if (obj.IsCustom)
             {
-                throw new InvalidOperationException("LottieViewer and Instantiator does not support custom AnimationControllers yet");
-                /*
-                We should retarget to SDK 22621 to support this
-                result = CacheAndInitializeCompositionObject(obj, _c.CreateAnimationController());
-
-                if (obj.IsPaused)
+#if !WINAPPSDK
+                // Microsoft.UI.Composition ships with Windows App SDK, not the OS contract.
+                if (!Windows.Foundation.Metadata.ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 15))
                 {
-                    result.Pause();
+                    throw new PlatformNotSupportedException("Custom animation controllers require UniversalApiContract v15.");
                 }
-                */
+
+#endif
+                result = _c.CreateAnimationController();
             }
             else
             {
                 var targetObject = GetCompositionObject(obj.TargetObject!);
-                result = CacheAndInitializeCompositionObject(obj, targetObject.TryGetAnimationController(obj.TargetProperty));
+
+                // Realizing the target may already have started the animation and initialized its controller.
+                if (GetExisting<Wc.AnimationController>(obj, out result))
+                {
+                    return result;
+                }
+
+                result = targetObject.TryGetAnimationController(obj.TargetProperty)
+                    ?? throw new InvalidOperationException($"No animation controller for '{obj.TargetProperty}'.");
+            }
+
+            CacheAndInitializeCompositionObject(obj, result);
+            if (obj.IsPaused)
+            {
+                result.Pause();
             }
 
             StartAnimations(obj, result);
@@ -513,6 +519,12 @@ namespace CommunityToolkit.WinUI.Lottie
             else
             {
                 result = GetCompositionObject(obj.Owner).Properties;
+
+                // Realizing the owner also initializes its property set.
+                if (GetExisting<Wc.CompositionPropertySet>(obj, out var initialized))
+                {
+                    return initialized;
+                }
             }
 
             result = CacheAndInitializeCompositionObject(obj, result);
@@ -591,33 +603,13 @@ namespace CommunityToolkit.WinUI.Lottie
 
         Wc.ExpressionAnimation GetExpressionAnimation(Wd.ExpressionAnimation obj)
         {
-#if ReuseExpressionAnimation
-            // Reset and reuse the same ExpressionAnimation each time.
-            var result = _expressionAnimation;
-            result.Comment = obj.Comment ?? string.Empty;
-
-            // If there is a Target set it. Note however that the Target isn't used for anything
-            // interesting in this scenario, and there is no way to reset the Target to an
-            // empty string (the Target API disallows empty). In reality, for all our uses
-            // the Target will not be set and it doesn't matter if it was set previously.
-            if (!string.IsNullOrWhiteSpace(obj.Target))
-            {
-                result.Target = obj.Target;
-            }
-
-            result.Expression = obj.Expression.ToText();
-            result.ClearAllParameters();
-            foreach (var parameter in obj.ReferenceParameters)
-            {
-                result.SetReferenceParameter(parameter.Key, GetCompositionObject(parameter.Value));
-            }
-#else
-            if (GetExisting(obj, out Wc.ExpressionAnimation result))
+            if (GetExisting<Wc.ExpressionAnimation>(obj, out var result))
             {
                 return result;
             }
-            result = CacheAndInitializeAnimation(obj, _c.CreateExpressionAnimation(obj.Expression));
-#endif
+
+            // Resolving a reference parameter may recursively realize a different expression.
+            result = CacheAndInitializeAnimation(obj, _c.CreateExpressionAnimation(obj.Expression.ToText()));
             StartAnimations(obj, result);
             return result;
         }
@@ -851,16 +843,8 @@ namespace CommunityToolkit.WinUI.Lottie
 
         static bool IsNullOrZero(Vector2? value) => value is null || value == Vector2.Zero;
 
-        Wc.InsetClip GetInsetClip(Wd.InsetClip obj)
+        static void SetClipTransform(Wd.CompositionClip obj, Wc.CompositionClip result)
         {
-            if (GetExisting<Wc.InsetClip>(obj, out var result))
-            {
-                return result;
-            }
-
-            result = CacheAndInitializeCompositionObject(obj, _c.CreateInsetClip());
-
-            // CompositionClip properties
             if (!IsNullOrZero(obj.CenterPoint))
             {
                 result.CenterPoint = obj.CenterPoint!.Value;
@@ -870,6 +854,17 @@ namespace CommunityToolkit.WinUI.Lottie
             {
                 result.Scale = obj.Scale!.Value;
             }
+        }
+
+        Wc.InsetClip GetInsetClip(Wd.InsetClip obj)
+        {
+            if (GetExisting<Wc.InsetClip>(obj, out var result))
+            {
+                return result;
+            }
+
+            result = CacheAndInitializeCompositionObject(obj, _c.CreateInsetClip());
+            SetClipTransform(obj, result);
 
             // InsetClip properties
             if (!IsNullOrZero(obj.LeftInset))
@@ -903,7 +898,13 @@ namespace CommunityToolkit.WinUI.Lottie
                 return result;
             }
 
-            result = CacheAndInitializeCompositionObject(obj, _c.CreateGeometricClip(GetCompositionGeometry(obj.Geometry)));
+            result = CacheAndInitializeCompositionObject(obj, _c.CreateGeometricClip());
+            if (obj.Geometry is not null)
+            {
+                result.Geometry = GetCompositionGeometry(obj.Geometry);
+            }
+
+            SetClipTransform(obj, result);
             StartAnimations(obj, result);
             return result;
         }
@@ -927,7 +928,7 @@ namespace CommunityToolkit.WinUI.Lottie
                 return result;
             }
 
-            result = CacheAndInitializeCompositionObject(obj, _c.CreateStepEasingFunction());
+            result = CacheAndInitializeCompositionObject(obj, _c.CreateStepEasingFunction(obj.StepCount ?? 1));
             if (obj.FinalStep.HasValue)
             {
                 result.FinalStep = obj.FinalStep.Value;
@@ -946,11 +947,6 @@ namespace CommunityToolkit.WinUI.Lottie
             if (obj.IsInitialStepSingleFrame.HasValue)
             {
                 result.IsInitialStepSingleFrame = obj.IsInitialStepSingleFrame.Value;
-            }
-
-            if (obj.StepCount.HasValue)
-            {
-                result.StepCount = obj.StepCount.Value;
             }
 
             StartAnimations(obj, result);
@@ -1375,7 +1371,12 @@ namespace CommunityToolkit.WinUI.Lottie
                 return result;
             }
 
-            result = CacheAndInitializeCompositionGeometry(obj, _c.CreatePathGeometry(obj.Path is null ? null : GetCompositionPath(obj.Path)));
+            result = CacheAndInitializeCompositionGeometry(obj, _c.CreatePathGeometry());
+            if (obj.Path is not null)
+            {
+                result.Path = GetCompositionPath(obj.Path);
+            }
+
             StartAnimations(obj, result);
             return result;
         }
@@ -1412,18 +1413,18 @@ namespace CommunityToolkit.WinUI.Lottie
 
                 case Wd.Mgcg.CanvasGeometry.GeometryType.Ellipse:
                     var ellipse = (Wd.Mgcg.CanvasGeometry.Ellipse)canvasGeometry;
-                    return CanvasGeometry.CreateEllipse(
+                    return Cache(obj, CanvasGeometry.CreateEllipse(
                         null,
                         ellipse.X,
                         ellipse.Y,
                         ellipse.RadiusX,
-                        ellipse.RadiusY);
+                        ellipse.RadiusY));
                 case Wd.Mgcg.CanvasGeometry.GeometryType.Group:
                     var group = (Wd.Mgcg.CanvasGeometry.Group)canvasGeometry;
-                    return CanvasGeometry.CreateGroup(
+                    return Cache(obj, CanvasGeometry.CreateGroup(
                         null,
                         group.Geometries.Select(g => GetCanvasGeometry(g)).ToArray(),
-                        FilledRegionDetermination(group.FilledRegionDetermination));
+                        FilledRegionDetermination(group.FilledRegionDetermination)));
                 case Wd.Mgcg.CanvasGeometry.GeometryType.Path:
                     using (var builder = new CanvasPathBuilder(null))
                     {
@@ -1461,17 +1462,17 @@ namespace CommunityToolkit.WinUI.Lottie
 
                 case Wd.Mgcg.CanvasGeometry.GeometryType.RoundedRectangle:
                     var roundedRectangle = (Wd.Mgcg.CanvasGeometry.RoundedRectangle)canvasGeometry;
-                    return CanvasGeometry.CreateRoundedRectangle(
+                    return Cache(obj, CanvasGeometry.CreateRoundedRectangle(
                         null,
                         roundedRectangle.X,
                         roundedRectangle.Y,
                         roundedRectangle.W,
                         roundedRectangle.H,
                         roundedRectangle.RadiusX,
-                        roundedRectangle.RadiusY);
+                        roundedRectangle.RadiusY));
                 case Wd.Mgcg.CanvasGeometry.GeometryType.TransformedGeometry:
                     var transformedGeometry = (Wd.Mgcg.CanvasGeometry.TransformedGeometry)canvasGeometry;
-                    return GetCanvasGeometry(transformedGeometry.SourceGeometry).Transform(transformedGeometry.TransformMatrix);
+                    return Cache(obj, GetCanvasGeometry(transformedGeometry.SourceGeometry).Transform(transformedGeometry.TransformMatrix));
                 default:
                     throw new InvalidOperationException();
             }
@@ -1730,7 +1731,7 @@ namespace CommunityToolkit.WinUI.Lottie
         {
             bool IEqualityComparer<object>.Equals(object? x, object? y) => ReferenceEquals(x, y);
 
-            int IEqualityComparer<object>.GetHashCode(object obj) => obj.GetHashCode();
+            int IEqualityComparer<object>.GetHashCode(object obj) => RuntimeHelpers.GetHashCode(obj);
         }
     }
 }

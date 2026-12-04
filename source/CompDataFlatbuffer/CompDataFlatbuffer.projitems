@@ -9,12 +9,11 @@
     <Import_RootNamespace>CompDataFlatbuffer</Import_RootNamespace>
   </PropertyGroup>
   <Import
-    Project="$(MSBuildThisFileDirectory)CompDataFlatbufferRuntime.projitems"
-    Condition="'$(CompDataFlatbufferRuntimeImported)' != 'true'"
+    Project="$(MSBuildThisFileDirectory)CompDataFlatbufferReader.projitems"
+    Condition="'$(CompDataFlatbufferReaderImported)' != 'true'"
     Label="Shared" />
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)GraphIndexer.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)CompositionDeserializer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CompositionSerializer.cs" />
   </ItemGroup>
 </Project>

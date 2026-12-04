@@ -26,7 +26,7 @@ namespace CommunityToolkit.WinUI.Lottie
     {
         public string FileName { get; internal set; } = string.Empty;
 
-        public TimeSpan Duration => LottieComposition?.Duration ?? TimeSpan.Zero;
+        public TimeSpan Duration { get; internal set; }
 
         public TimeSpan ReadTime { get; internal set; }
 
@@ -46,9 +46,9 @@ namespace CommunityToolkit.WinUI.Lottie
 
         public IReadOnlyList<Issue> TranslationIssues { get; internal set; } = Array.Empty<Issue>();
 
-        public double LottieWidth => LottieComposition?.Width ?? 0;
+        public double LottieWidth { get; internal set; }
 
-        public double LottieHeight => LottieComposition?.Height ?? 0;
+        public double LottieHeight { get; internal set; }
 
         /// <summary>
         /// Gets the options that were set on the <see cref="LottieVisualSource"/> when it
@@ -75,11 +75,14 @@ namespace CommunityToolkit.WinUI.Lottie
         internal LottieVisualDiagnostics Clone() =>
             new LottieVisualDiagnostics
             {
+                Duration = Duration,
                 FileName = FileName,
                 InstantiationTime = InstantiationTime,
                 JsonParsingIssues = JsonParsingIssues,
                 LottieComposition = LottieComposition,
+                LottieHeight = LottieHeight,
                 LottieValidationIssues = LottieValidationIssues,
+                LottieWidth = LottieWidth,
                 Options = Options,
                 ParseTime = ParseTime,
                 ReadTime = ReadTime,
