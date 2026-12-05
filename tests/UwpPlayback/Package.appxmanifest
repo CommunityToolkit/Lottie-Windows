@@ -1,0 +1,11 @@
+<!-- Licensed to the .NET Foundation under one or more agreements.
+     The .NET Foundation licenses this file to you under the MIT license.
+     See the LICENSE file in the project root for more information. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" IgnorableNamespaces="uap mp">
+  <Identity Name="IDENTITY" Publisher="CN=LottiePlaybackTest" Version="1.0.0.0"/>
+  <mp:PhoneIdentity PhoneProductId="PRODUCT_GUID" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+  <Properties><DisplayName>Lottie playback test</DisplayName><PublisherDisplayName>Lottie test</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo></Properties>
+  <Dependencies><TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Resources><Resource Language="x-generate"/></Resources>
+  <Applications><Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="Playback.App"><uap:VisualElements DisplayName="Lottie playback test" Description="Lottie playback test" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"><uap:SplashScreen Image="Assets\SplashScreen.png"/></uap:VisualElements></Application></Applications>
+</Package>

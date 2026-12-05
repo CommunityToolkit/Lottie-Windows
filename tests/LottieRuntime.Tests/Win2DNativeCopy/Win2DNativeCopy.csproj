@@ -8,10 +8,16 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="$(LottiePackageVersion)" />
   </ItemGroup>
+  <ItemGroup Condition="'$(GeneratedAnimationDirectory)' != ''">
+    <GeneratedAnimation Include="$(GeneratedAnimationDirectory)\*\*.cs" />
+    <Compile Include="@(GeneratedAnimation)" />
+  </ItemGroup>
 
   <!-- Run with Visual Studio MSBuild:
        msbuild -restore -p:RestoreAdditionalProjectSources=PATH_TO_FEED -p:LottiePackageVersion=VERSION -->
   <Target Name="VerifyWin2DOutput" AfterTargets="Build">
+    <Error Condition="'$(GeneratedAnimationDirectory)' != '' and '@(GeneratedAnimation->Count())' != '$(ExpectedAnimations)'"
+           Text="Expected $(ExpectedAnimations) generated C# inputs; found @(GeneratedAnimation->Count())." />
     <Error Condition="'$(RuntimeIdentifier)' != ''" Text="Run this test without a RuntimeIdentifier to exercise platform-only resolution." />
     <ItemGroup>
       <_RootCanvas Include="@(ReferenceCopyLocalPaths)"

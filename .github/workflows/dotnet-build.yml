@@ -1,6 +1,8 @@
 name: Build
 
 on:
+  schedule:
+    - cron: '17 6 * * *'
   push:
     branches:
       - main
@@ -9,12 +11,9 @@ on:
     paths-ignore:
       - README.md
   pull_request:
-    branches:
-      - main
-      - dev/*
-      - rel/*
-    paths-ignore:
-      - README.md
+
+permissions:
+  contents: read
 
 env:
   BuildConfiguration: Lottie-Windows
@@ -22,6 +21,28 @@ env:
   NUGET_VERSION: '7.0.3'
 
 jobs:
+  managed_tests:
+    name: Managed regression tests
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.NET_VERSION }}
+      - name: Format, translation and generator regressions
+        run: dotnet test tests/CompDataFlatbuffer.Tests/CompDataFlatbuffer.Tests.csproj -c Release --logger trx --results-directory "${{ runner.temp }}/trx"
+      - name: C# generator unit tests
+        if: success() || failure()
+        run: dotnet test tests/UIDataCodeGen.Tests/UIDataCodeGen.Tests.csproj -c Release --logger trx --results-directory "${{ runner.temp }}/trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: managed-test-results
+          path: ${{ runner.temp }}/trx
+
   build_lottie:
     # Targeting .NET 10 requires Visual Studio 2026 (MSBuild 18) or later; windows-2022 only has VS 2022.
     # build.cake locates the newest compatible Visual Studio with vswhere and fails if none is installed.
@@ -33,6 +54,7 @@ jobs:
         with:
           fetch-depth: 0
           submodules: true
+          persist-credentials: false
 
       # Install NuGet tools.  
       - name: Setup NuGet
@@ -60,9 +82,8 @@ jobs:
         run: .\build\Install-WindowsSdkISO.ps1 18362
         shell: pwsh
 
-      # The PR solution configurations (x86 and Any CPU) do not select the native tool.
+      # The x86 and Any CPU solution configurations do not select the native tool.
       - name: Build native runtime tool (x64 and ARM64)
-        if: github.event_name == 'pull_request'
         run: .\build.ps1 --target=BuildNativeRuntimeTool
         shell: pwsh
         working-directory: .\build
@@ -87,9 +108,30 @@ jobs:
         with:
           name: packages
           path: .\bin\nupkg
+          if-no-files-found: error
+
+  package_tests:
+    if: github.event_name != 'push'
+    needs: build_lottie
+    uses: ./.github/workflows/package-tests.yml
+    with:
+      lane: ${{ github.event_name == 'schedule' && 'Nightly' || 'PR' }}
+      artifact: packages
+
+  pr_gate:
+    name: PR coverage
+    if: always() && github.event_name == 'pull_request'
+    needs: [managed_tests, package_tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both suites to pass
+        env:
+          MANAGED: ${{ needs.managed_tests.result }}
+          PACKAGES: ${{ needs.package_tests.result }}
+        run: test "$MANAGED" = success && test "$PACKAGES" = success
 
   sign:
-    needs: [build_lottie]
+    needs: [build_lottie, managed_tests]
     if: ${{ github.event_name == 'push' }}
     runs-on: windows-latest
     permissions:
@@ -134,13 +176,6 @@ jobs:
           --azure-key-vault-certificate "${{ secrets.SIGN_CERTIFICATE }}"
           --verbosity Information
 
-      - name: Push Signed Packages
-        run: |
-          dotnet nuget add source https://pkgs.dev.azure.com/dotnet/CommunityToolkit/_packaging/CommunityToolkit-MainLatest/nuget/v3/index.json `
-            --name MainLatest `
-            --username dummy --password ${{ secrets.DEVOPS_PACKAGE_PUSH_TOKEN }}
-          dotnet nuget push "**/*.nupkg" --api-key dummy --source MainLatest --skip-duplicate
-
       - name: Publish Packages
         uses: actions/upload-artifact@v4
         with:
@@ -149,9 +184,43 @@ jobs:
           path: |
             ${{ github.workspace }}/packages/**/*.nupkg
 
+  signed_package_tests:
+    needs: sign
+    uses: ./.github/workflows/package-tests.yml
+    with:
+      lane: ${{ startsWith(github.ref, 'refs/heads/rel/') && 'Release' || 'PR' }}
+      artifact: signed-packages
+      signed: true
+
+  publish_feed:
+    needs: signed_package_tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.NET_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-packages
+          path: ./packages
+      - name: Push tested signed packages
+        shell: pwsh
+        env:
+          FEED_TOKEN: ${{ secrets.DEVOPS_PACKAGE_PUSH_TOKEN }}
+        run: |
+          dotnet nuget add source https://pkgs.dev.azure.com/dotnet/CommunityToolkit/_packaging/CommunityToolkit-MainLatest/nuget/v3/index.json `
+            --name MainLatest --username dummy --password "$env:FEED_TOKEN"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $packages = @(Get-ChildItem ./packages -Recurse -File -Filter '*.nupkg')
+          if (!$packages) { throw 'No tested packages to publish.' }
+          foreach ($package in $packages) {
+            dotnet nuget push $package.FullName --api-key dummy --source MainLatest --skip-duplicate
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
   release:
     if: ${{ startsWith(github.ref, 'refs/heads/rel/') }}
-    needs: [sign]
+    needs: publish_feed
     environment: nuget-release-gate # This gates this job until manually approved
     runs-on: ubuntu-latest
 
@@ -162,16 +231,20 @@ jobs:
           dotnet-version: ${{ env.NET_VERSION }}
           dotnet-quality: 'ga'
 
-      - name: Download signed packages for ${{ matrix.platform }}
+      - name: Download tested signed packages
         uses: actions/download-artifact@v4
         with:
           name: signed-packages
           path: ./packages
 
       - name: Push to NuGet.org
-        run: >
-          dotnet nuget push
-          **/*.nupkg
-          --source https://api.nuget.org/v3/index.json
-          --api-key ${{ secrets.NUGET_PACKAGE_PUSH_TOKEN }}
-          --skip-duplicate
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_PACKAGE_PUSH_TOKEN }}
+        run: |
+          $packages = @(Get-ChildItem ./packages -Recurse -File -Filter '*.nupkg')
+          if (!$packages) { throw 'No tested packages to publish.' }
+          foreach ($package in $packages) {
+            dotnet nuget push $package.FullName --source https://api.nuget.org/v3/index.json --api-key "$env:NUGET_API_KEY" --skip-duplicate
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
