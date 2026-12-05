@@ -1,0 +1,100 @@
+name: Package tests
+
+on:
+  workflow_call:
+    inputs:
+      lane:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+      signed:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    name: ${{ inputs.lane }} / ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: ${{ inputs.lane == 'Nightly' && 180 || 90 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(inputs.lane == 'PR' && '["Tooling","WinUI"]' || '["Tooling","WinUI","Uwp"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/candidate
+
+      # Use only data from these immutable revisions, not scripts or binaries.
+      - name: Fetch LottieTest reference images
+        if: inputs.lane == 'Nightly' && matrix.group != 'Uwp'
+        uses: actions/checkout@v4
+        with:
+          repository: CommunityToolkit/Lottie-Windows
+          ref: 407b72f2684c5c76bf0627be979ac3f9ae548aea
+          path: external/lottietest
+          sparse-checkout: LottieTest/Tests
+          persist-credentials: false
+      - name: Fetch animation corpus
+        if: inputs.lane == 'Nightly' && matrix.group != 'Uwp'
+        uses: actions/checkout@v4
+        with:
+          repository: airbnb/lottie-android
+          ref: 05ea92e90381eb8a8ae06855ea2b74f322bebbec
+          path: external/lottie-android
+          sparse-checkout: snapshot-tests/src/main/assets/Tests
+          persist-credentials: false
+
+      - name: Test candidate packages
+        shell: pwsh
+        env:
+          TEST_LANE: ${{ inputs.lane }}
+          TEST_GROUP: ${{ matrix.group }}
+          SIGNED: ${{ inputs.signed }}
+        run: |
+          $options = @{
+            Lane = $env:TEST_LANE
+            Group = $env:TEST_GROUP
+            PackageDir = "$env:RUNNER_TEMP\candidate"
+            WorkDir = "$env:RUNNER_TEMP\lt"
+            VerifySignatures = ($env:SIGNED -eq 'true')
+            InstallFrameworks = ($env:TEST_GROUP -eq 'Uwp')
+          }
+          if ($env:TEST_LANE -eq 'Nightly' -and $env:TEST_GROUP -ne 'Uwp') {
+            $options.CorpusRoot = "$pwd\external\lottietest\LottieTest\Tests"
+            $options.AndroidFixtures = "$pwd\external\lottie-android\snapshot-tests\src\main\assets\Tests"
+          }
+          .\tests\Coverage\Run.ps1 @options
+      - name: Save results and frame differences
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ inputs.lane }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/lt/results
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Record manual release checks
+        if: inputs.lane == 'Release' && matrix.group == 'WinUI'
+        shell: pwsh
+        run: |
+          $candidate = Get-Content "$env:RUNNER_TEMP\lt\results\candidate.json" -Raw | ConvertFrom-Json
+          @"
+          Before approving publication of **$($candidate.Version)**, record the device, OS build, package hashes, and playback result for both manual checks:
+
+          1. On actual ARM64 Windows, run the signed WinUI playback lane with ``-Platform ARM64``.
+          2. On an older supported Windows build without UniversalApiContract v15, exercise JSON and binary load, seek, and playback on the device. A contract override on a newer OS is not a substitute.
+
+          Use **signed-packages** from this run. SHA-256 hashes are in **coverage-Release-WinUI/candidate.json**. Neither check is performed by this hosted x64 job.
+          "@ >> $env:GITHUB_STEP_SUMMARY
