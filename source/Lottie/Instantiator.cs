@@ -46,6 +46,8 @@ namespace CommunityToolkit.WinUI.Lottie
             _surfaceResolver = surfaceResolver;
         }
 
+        internal List<Wc.AnimationController>? CustomAnimationControllers { get; private set; }
+
         public Wc.CompositionObject GetInstance(Wd.CompositionObject obj) => GetCompositionObject(obj);
 
         bool GetExisting<T>(object key, [MaybeNullWhen(false)] out T result)
@@ -437,6 +439,7 @@ namespace CommunityToolkit.WinUI.Lottie
 
 #endif
                 result = _c.CreateAnimationController();
+                (CustomAnimationControllers ??= new List<Wc.AnimationController>()).Add(result);
             }
             else
             {
