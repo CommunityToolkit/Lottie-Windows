@@ -245,6 +245,20 @@ Task("Build")
     MSBuildSolution("Build", ("GenerateLibraryLayout", "true"));
 });
 
+Task("BuildNativeRuntimeTool")
+    .Description("Build the native runtime tool for both supported architectures")
+    .Does(() =>
+{
+    foreach (var platform in new[] { "x64", "ARM64" })
+    {
+        MSBuild($"{baseDir}/source/LottieRuntime/LottieRuntimeTool.vcxproj",
+            new MSBuildSettings { ToolPath = GetMSBuildPath() }
+                .SetConfiguration(configuration)
+                .WithProperty("Platform", platform)
+                .WithTarget("Build"));
+    }
+});
+
 Task("InheritDoc")
     .Description("Replaces <inheritdoc /> tags in xml comments with content from inherited members")
     .IsDependentOn("Build")

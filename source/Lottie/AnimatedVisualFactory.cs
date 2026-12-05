@@ -33,7 +33,6 @@ namespace CommunityToolkit.WinUI.Lottie
         Loader? _loader;
         WinCompData.Visual? _wincompDataRootVisual;
         WinCompData.CompositionPropertySet? _wincompDataThemingPropertySet;
-        IEnumerable<WinCompData.AnimationController>? _wincompDataAnimationControllers;
         CompositionPropertySet? _themingPropertySet;
         double _width;
         double _height;
@@ -63,13 +62,13 @@ namespace CommunityToolkit.WinUI.Lottie
             // Save the root visual.
             _wincompDataRootVisual = rootVisual;
 
-            // Find the theming property set, if any.
-            var graph = ObjectGraph<Graph.Node>.FromCompositionObject(_wincompDataRootVisual, includeVertices: false);
-            _wincompDataThemingPropertySet = themingPropertySet ?? graph.
-                                                CompositionObjectNodes.
-                                                Where(n => n.Object is WinCompData.CompositionPropertySet cps && cps.Owner is null).
-                                                Select(n => (WinCompData.CompositionPropertySet)n.Object).FirstOrDefault();
-            _wincompDataAnimationControllers = graph.CompositionObjectNodes.Where(n => (n.Object is WinCompData.AnimationController) && ((WinCompData.AnimationController)n.Object).IsCustom).Select(n => (WinCompData.AnimationController)n.Object);
+            if (_diagnostics is not null)
+            {
+                _wincompDataThemingPropertySet = themingPropertySet ?? ObjectGraph<Graph.Node>
+                    .FromCompositionObject(rootVisual, includeVertices: false).CompositionObjectNodes
+                    .Select(n => n.Object).OfType<WinCompData.CompositionPropertySet>()
+                    .FirstOrDefault(p => p.Owner is null);
+            }
         }
 
         internal bool CanInstantiate => _wincompDataRootVisual is not null;
@@ -95,9 +94,16 @@ namespace CommunityToolkit.WinUI.Lottie
 
                 // _wincompDataRootVisual is not null is implied by CanInstantiate.
                 Visual rootVisual = (Visual)instantiator.GetInstance(_wincompDataRootVisual!);
-                IEnumerable<AnimationController> animationControllers = _wincompDataAnimationControllers!.Select(o => (AnimationController)instantiator.GetInstance(o));
+                if (diags is not null && _wincompDataThemingPropertySet is not null && _themingPropertySet is null)
+                {
+                    // Instantiate the theming property set. This is shared by all of the instantiations.
+                    _themingPropertySet = (CompositionPropertySet)instantiator.GetInstance(_wincompDataThemingPropertySet);
 
-                var result = new DisposableAnimatedVisual(rootVisual, animationControllers)
+                    // _diagnostics is not null is implied by diags is not null;
+                    diags.ThemingPropertySet = _diagnostics!.ThemingPropertySet = _themingPropertySet;
+                }
+
+                var result = new DisposableAnimatedVisual(rootVisual, instantiator.CustomAnimationControllers)
                 {
                     Size = new System.Numerics.Vector2((float)_width, (float)_height),
                     Duration = _duration,
@@ -105,15 +111,6 @@ namespace CommunityToolkit.WinUI.Lottie
 
                 if (diags is not null)
                 {
-                    if (_wincompDataThemingPropertySet is not null && _themingPropertySet is null)
-                    {
-                        // Instantiate the theming property set. This is shared by all of the instantiations.
-                        _themingPropertySet = (CompositionPropertySet)instantiator.GetInstance(_wincompDataThemingPropertySet);
-
-                        // _diagnostics is not null is implied by diags is not null;
-                        diags.ThemingPropertySet = _diagnostics!.ThemingPropertySet = _themingPropertySet;
-                    }
-
                     diags.InstantiationTime = sw.Elapsed;
                 }
 

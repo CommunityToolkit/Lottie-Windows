@@ -35,8 +35,10 @@ namespace CommunityToolkit.WinUI.Lottie
     /// </summary>
     abstract class Loader : IDisposable
     {
-        // Keep the existing JSON translation profile. Compiled inputs already have a target.
-        const uint c_maxJsonContractVersion = 14u;
+        // Contract 15 allows keyframe animations with the same timing to share a controller.
+        const uint c_maxJsonContractVersion = 15u;
+
+        static readonly uint s_currentUapVersion = GetCurrentUapVersion();
 
         // Identifies the bound property names in SourceMetadata.
         static readonly Guid s_propertyBindingNamesKey = new Guid("A115C46A-254C-43E6-A3C7-9DE516C3C3C8");
@@ -92,7 +94,7 @@ namespace CommunityToolkit.WinUI.Lottie
                     var prefix = AnimationInput.ReadPrefix(stream);
                     if (AnimationInput.IsCompiled(fileName, prefix))
                     {
-                        var compiled = AnimationInput.ReadCompiled(stream, prefix, GetCurrentUapVersion());
+                        var compiled = AnimationInput.ReadCompiled(stream, prefix, s_currentUapVersion);
                         result.SetDimensions(compiled.Width, compiled.Height, compiled.Duration);
                         result.SetRootVisual(compiled.RootVisual, compiled.ThemingPropertySet);
                         if (diagnostics is not null)
@@ -168,7 +170,7 @@ namespace CommunityToolkit.WinUI.Lottie
                         {
                             TranslatePropertyBindings = makeColorsBindable,
                             GenerateColorBindings = makeColorsBindable,
-                            TargetUapVersion = Math.Min(GetCurrentUapVersion(), c_maxJsonContractVersion),
+                            TargetUapVersion = Math.Min(s_currentUapVersion, c_maxJsonContractVersion),
                         });
 
                     wincompDataRootVisual = translationResult.RootVisual;

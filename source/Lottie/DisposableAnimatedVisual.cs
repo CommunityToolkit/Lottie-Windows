@@ -6,7 +6,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Microsoft.UI.Xaml.Controls;
 
@@ -24,12 +23,12 @@ namespace CommunityToolkit.WinUI.Lottie
     internal sealed partial class DisposableAnimatedVisual : IAnimatedVisual, IDisposable
     {
         // DWM needs the shared controllers to stay alive for the lifetime of the visual.
-        readonly AnimationController[] _customAnimationControllers;
+        readonly List<AnimationController>? _customAnimationControllers;
 
-        internal DisposableAnimatedVisual(Visual rootVisual, IEnumerable<AnimationController> customAnimationControllers)
+        internal DisposableAnimatedVisual(Visual rootVisual, List<AnimationController>? customAnimationControllers)
         {
             RootVisual = rootVisual;
-            _customAnimationControllers = customAnimationControllers.ToArray();
+            _customAnimationControllers = customAnimationControllers;
         }
 
         public Visual RootVisual { get; }
@@ -41,7 +40,7 @@ namespace CommunityToolkit.WinUI.Lottie
         public void Dispose()
         {
             RootVisual?.Dispose();
-            Array.Clear(_customAnimationControllers, 0, _customAnimationControllers.Length);
+            _customAnimationControllers?.Clear();
         }
     }
 }
