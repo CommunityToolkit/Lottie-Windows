@@ -60,6 +60,13 @@ jobs:
         run: .\build\Install-WindowsSdkISO.ps1 18362
         shell: pwsh
 
+      # The PR solution configurations (x86 and Any CPU) do not select the native tool.
+      - name: Build native runtime tool (x64 and ARM64)
+        if: github.event_name == 'pull_request'
+        run: .\build.ps1 --target=BuildNativeRuntimeTool
+        shell: pwsh
+        working-directory: .\build
+
       # Run the build. Pushes to main and rel/* also build the full multi-arch sample app bundles.
       - name: Build
         run: .\build.ps1 --target=Package ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rel/')) && '--fullAppBuild=true' || '' }}
