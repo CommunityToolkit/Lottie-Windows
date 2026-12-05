@@ -46,6 +46,9 @@ foreach ($path in @(
     if ([IO.Path]::GetExtension($path) -eq ".cs") {
         # flatc 25.2.10 ignores the private attribute on generated verifier classes.
         $contents = $contents -creplace '(?m)^static public class (\w+Verify)\b', 'static internal class $1'
+        # Keep flatc's schema traversal, but use full-width absolute addresses:
+        # the 25.2.10 C# verifier narrows absolute vtable positions to Int16.
+        $contents = $contents.Replace('Google.FlatBuffers.Verifier', 'global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier')
     }
     [IO.File]::WriteAllText($path, ($contents -replace '\r?\n', "`r`n"), [Text.UTF8Encoding]::new($false))
 }

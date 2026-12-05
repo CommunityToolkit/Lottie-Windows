@@ -78,7 +78,16 @@ namespace CommunityToolkit.WinUI.Lottie.LottieData.Serialization
             Options options,
             out IReadOnlyList<(string Code, string Description)> issues)
         {
-            ReadStreamToUTF8(stream, out var utf8Text);
+            return ReadLottieCompositionFromJsonStream(stream, options, out issues, ReadOnlySpan<byte>.Empty);
+        }
+
+        internal static LottieComposition? ReadLottieCompositionFromJsonStream(
+            Stream stream,
+            Options options,
+            out IReadOnlyList<(string Code, string Description)> issues,
+            ReadOnlySpan<byte> prefix)
+        {
+            ReadStreamToUTF8(stream, prefix, out var utf8Text);
             return ReadLottieCompositionFromJson(utf8Text, options, out issues);
         }
 
@@ -483,28 +492,31 @@ namespace CommunityToolkit.WinUI.Lottie.LottieData.Serialization
             throw EofException;
         }
 
-        static void ReadStreamToUTF8(Stream stream, out ReadOnlySpan<byte> utf8Text)
+        static void ReadStreamToUTF8(Stream stream, ReadOnlySpan<byte> prefix, out ReadOnlySpan<byte> utf8Text)
         {
             // This buffer size is chosen to be about 50% larger than
             // the average file size in our corpus, so most of the time
             // we don't need to reallocate and copy.
             var buffer = new byte[150000];
-            var bytesRead = stream.Read(buffer, 0, buffer.Length);
-            var spaceLeftInBuffer = buffer.Length - bytesRead;
-
-            while (spaceLeftInBuffer == 0)
+            prefix.CopyTo(buffer);
+            var length = prefix.Length;
+            while (true)
             {
-                // Might be more to read. Expand the buffer.
-                var newBuffer = new byte[buffer.Length * 2];
-                spaceLeftInBuffer = buffer.Length;
-                var totalBytesRead = buffer.Length;
-                Array.Copy(buffer, 0, newBuffer, 0, totalBytesRead);
-                buffer = newBuffer;
-                bytesRead = stream.Read(buffer, totalBytesRead, buffer.Length - totalBytesRead);
-                spaceLeftInBuffer -= bytesRead;
+                if (length == buffer.Length)
+                {
+                    Array.Resize(ref buffer, checked(buffer.Length * 2));
+                }
+
+                var read = stream.Read(buffer, length, buffer.Length - length);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                length += read;
             }
 
-            utf8Text = new ReadOnlySpan<byte>(buffer);
+            utf8Text = new ReadOnlySpan<byte>(buffer, 0, length);
             NormalizeTextToUTF8(ref utf8Text);
         }
 

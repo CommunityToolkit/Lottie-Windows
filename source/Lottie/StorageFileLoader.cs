@@ -21,7 +21,7 @@ namespace CommunityToolkit.WinUI.Lottie
 {
     /// <summary>
     /// Loads files from a <see cref="StorageFile"/>. Supports raw
-    /// JSON files and .lottie files.
+    /// JSON, compiled .lcomp files, and .lottie archives.
     /// </summary>
     sealed class StorageFileLoader : Loader
     {
@@ -52,7 +52,7 @@ namespace CommunityToolkit.WinUI.Lottie
 
             var loader = new StorageFileLoader(imageLoader, file);
             return await Loader.LoadAsync(
-                loader.GetJsonStreamAsync,
+                loader.GetStreamAsync,
                 loader,
                 options);
         }
@@ -68,11 +68,10 @@ namespace CommunityToolkit.WinUI.Lottie
             return await LoadAsync(imageLoader, file, options);
         }
 
-        async Task<(string?, Stream?)> GetJsonStreamAsync()
+        async Task<(string?, Stream?)> GetStreamAsync()
         {
             var randomAccessStream = await _storageFile.OpenReadAsync();
 
-            // Assume it's a JSON stream.
             return (_storageFile.Name, randomAccessStream.AsStreamForRead());
         }
 

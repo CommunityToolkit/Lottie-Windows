@@ -328,7 +328,7 @@ internal struct Animator : IFlatbufferObject
 
 static internal class AnimatorVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Property*/, 4 /*uint*/, 4, false)
@@ -381,7 +381,7 @@ internal struct CompObj : IFlatbufferObject
 
 static internal class CompObjVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Comment*/, 4 /*uint*/, 4, false)
@@ -421,7 +421,7 @@ internal struct PropertyValue : IFlatbufferObject
 
 static internal class PropertyValueVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -466,7 +466,7 @@ internal struct ReferenceParameter : IFlatbufferObject
 
 static internal class ReferenceParameterVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -508,7 +508,7 @@ internal struct SourceParameter : IFlatbufferObject
 
 static internal class SourceParameterVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -553,7 +553,7 @@ internal struct KeyFrame : IFlatbufferObject
 
 static internal class KeyFrameVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Progress*/, 4 /*float*/, 4, false)
@@ -648,7 +648,7 @@ internal struct Visual : IFlatbufferObject
 
 static internal class VisualVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -757,7 +757,7 @@ internal struct Shape : IFlatbufferObject
 
 static internal class ShapeVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -826,7 +826,7 @@ internal struct Geometry : IFlatbufferObject
 
 static internal class GeometryVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -928,7 +928,7 @@ internal struct Brush : IFlatbufferObject
 
 static internal class BrushVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -984,7 +984,7 @@ internal struct GradientStop : IFlatbufferObject
 
 static internal class GradientStopVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1018,7 +1018,7 @@ internal struct ViewBox : IFlatbufferObject
 
 static internal class ViewBoxVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1065,7 +1065,7 @@ internal struct Clip : IFlatbufferObject
 
 static internal class ClipVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1117,7 +1117,7 @@ internal struct Shadow : IFlatbufferObject
 
 static internal class ShadowVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1178,7 +1178,7 @@ internal struct Surface : IFlatbufferObject
 
 static internal class SurfaceVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1249,7 +1249,7 @@ internal struct Effect : IFlatbufferObject
 
 static internal class EffectVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1299,7 +1299,7 @@ internal struct Easing : IFlatbufferObject
 
 static internal class EasingVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1384,7 +1384,7 @@ internal struct Animation : IFlatbufferObject
 
 static internal class AnimationVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1442,7 +1442,7 @@ internal struct PropertySet : IFlatbufferObject
 
 static internal class PropertySetVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1497,7 +1497,7 @@ internal struct Controller : IFlatbufferObject
 
 static internal class ControllerVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyTable(tablePos, 4 /*Base*/, CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CompObjVerify.Verify, false)
@@ -1543,7 +1543,7 @@ internal struct PropertyBinding : IFlatbufferObject
 
 static internal class PropertyBindingVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -1594,7 +1594,7 @@ internal struct Marker : IFlatbufferObject
 
 static internal class MarkerVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -1673,7 +1673,7 @@ internal struct Metadata : IFlatbufferObject
 
 static internal class MetadataVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Name*/, 4 /*uint*/, 4, false)
@@ -1695,7 +1695,7 @@ internal struct LottieComposition : IFlatbufferObject
   public static LottieComposition GetRootAsLottieComposition(ByteBuffer _bb) { return GetRootAsLottieComposition(_bb, new LottieComposition()); }
   public static LottieComposition GetRootAsLottieComposition(ByteBuffer _bb, LottieComposition obj) { return (obj.__assign(_bb.GetInt(_bb.Position) + _bb.Position, _bb)); }
   public static bool LottieCompositionBufferHasIdentifier(ByteBuffer _bb) { return Table.__has_identifier(_bb, "LCMP"); }
-  public static bool VerifyLottieComposition(ByteBuffer _bb) {Google.FlatBuffers.Verifier verifier = new Google.FlatBuffers.Verifier(_bb); return verifier.VerifyBuffer("LCMP", false, LottieCompositionVerify.Verify); }
+  public static bool VerifyLottieComposition(ByteBuffer _bb) {global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier = new global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier(_bb); return verifier.VerifyBuffer("LCMP", false, LottieCompositionVerify.Verify); }
   public void __init(int _i, ByteBuffer _bb) { __p = new Table(_i, _bb); }
   public LottieComposition __assign(int _i, ByteBuffer _bb) { __init(_i, _bb); return this; }
 
@@ -1913,7 +1913,7 @@ internal struct LottieComposition : IFlatbufferObject
 
 static internal class LottieCompositionVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*SchemaVersion*/, 2 /*ushort*/, 2, false)
@@ -2030,7 +2030,7 @@ internal struct CanvasGeometry : IFlatbufferObject
 
 static internal class CanvasGeometryVerify
 {
-  static public bool Verify(Google.FlatBuffers.Verifier verifier, uint tablePos)
+  static public bool Verify(global::CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.CompositionBufferVerifier verifier, uint tablePos)
   {
     return verifier.VerifyTableStart(tablePos)
       && verifier.VerifyField(tablePos, 4 /*Kind*/, 1 /*CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Schema.CanvasGeometryKind*/, 1, false)

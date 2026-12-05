@@ -19,7 +19,8 @@ namespace CommunityToolkit.WinUI.Lottie
 
         /// <summary>
         /// Optimizes the translation of the Lottie so as to reduce resource
-        /// usage during rendering. Note that this may slow down loading.
+        /// usage during rendering. Note that this may slow down loading. Has no effect
+        /// on .lcomp files, whose translation is already compiled.
         /// </summary>
         Optimize = 1,
 
@@ -31,7 +32,8 @@ namespace CommunityToolkit.WinUI.Lottie
 
         /// <summary>
         /// Bind each distinct color of the Lottie to a property set value so that
-        /// the colors can be dynamically updated.
+        /// the colors can be dynamically updated. This translation option does not
+        /// create new bindings in a compiled .lcomp file.
         /// </summary>
         BindableColors = 4,
 

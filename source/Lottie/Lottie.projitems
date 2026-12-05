@@ -6,7 +6,12 @@
     <SharedGUID>8ef7bd77-28e9-4998-8dbb-8036f988fe65</SharedGUID>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Google.FlatBuffers" Version="25.2.10" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)..\CompDataFlatbuffer\CompDataFlatbufferReader.projitems" Label="Shared" />
+  <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)AnimatedVisualFactory.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AnimationInput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DisposableAnimatedVisual.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DotLottieLoader.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GenericDataToJson.cs" />

@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>uap10.0.16299</TargetFramework>
+    <!-- Compile against custom animation controller APIs; their use is gated at runtime. -->
+    <DefaultTargetPlatformVersion>26100</DefaultTargetPlatformVersion>
     <OutputType>winmdobj</OutputType>
 
     <AssemblyName>CommunityToolkit.WinUI.Lottie</AssemblyName>

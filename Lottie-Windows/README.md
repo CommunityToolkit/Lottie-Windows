@@ -1,5 +1,5 @@
 # Lottie-Windows
-Lottie-Windows provides the [`LottieVisualSource`](https://docs.microsoft.com/dotnet/api/CommunityToolkit.WinUI.lottie.lottievisualsource) which is consumed by the [`Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer`](https://docs.microsoft.com/uwp/api/microsoft.ui.xaml.controls.animatedvisualplayer) to render Lottie JSON files.
+Lottie-Windows provides the [`LottieVisualSource`](https://docs.microsoft.com/dotnet/api/CommunityToolkit.WinUI.lottie.lottievisualsource) used by [`AnimatedVisualPlayer`](https://docs.microsoft.com/uwp/api/microsoft.ui.xaml.controls.animatedvisualplayer) to render Lottie JSON files or precompiled `.lcomp` animations. Both formats work with `UriSource` and the `SetSourceAsync` URI, file, and stream overloads. See the [quick start](../README.md#quickstart) for an example.
 
 The Lottie-Windows project generates a NuGet package for use by Windows apps.
 

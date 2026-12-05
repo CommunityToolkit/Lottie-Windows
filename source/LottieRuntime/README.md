@@ -104,8 +104,9 @@ reference the same package for its generation targets:
 </PropertyGroup>
 ```
 
-The C# import runs generation without compiling the native reader. Managed
-playback integration is separate from this build step.
+The C# import runs generation without compiling the native reader. To play the
+generated file with a managed `AnimatedVisualPlayer`, use
+[`LottieVisualSource`](../../Lottie-Windows/README.md) from the matching managed package.
 
 Generation runs before compilation. Intermediate files go under
 `$(IntermediateOutputPath)Lottie` (`$(IntDir)Lottie` for C++), and all generated

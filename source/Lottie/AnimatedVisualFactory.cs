@@ -50,16 +50,22 @@ namespace CommunityToolkit.WinUI.Lottie
             _width = width;
             _height = height;
             _duration = duration;
+            if (_diagnostics is not null)
+            {
+                _diagnostics.LottieWidth = width;
+                _diagnostics.LottieHeight = height;
+                _diagnostics.Duration = duration;
+            }
         }
 
-        internal void SetRootVisual(WinCompData.Visual rootVisual)
+        internal void SetRootVisual(WinCompData.Visual rootVisual, WinCompData.CompositionPropertySet? themingPropertySet = null)
         {
             // Save the root visual.
             _wincompDataRootVisual = rootVisual;
 
             // Find the theming property set, if any.
             var graph = ObjectGraph<Graph.Node>.FromCompositionObject(_wincompDataRootVisual, includeVertices: false);
-            _wincompDataThemingPropertySet = graph.
+            _wincompDataThemingPropertySet = themingPropertySet ?? graph.
                                                 CompositionObjectNodes.
                                                 Where(n => n.Object is WinCompData.CompositionPropertySet cps && cps.Owner is null).
                                                 Select(n => (WinCompData.CompositionPropertySet)n.Object).FirstOrDefault();
@@ -67,6 +73,8 @@ namespace CommunityToolkit.WinUI.Lottie
         }
 
         internal bool CanInstantiate => _wincompDataRootVisual is not null;
+
+        internal string? LoadFailure { get; set; }
 
         public IAnimatedVisual? TryCreateAnimatedVisual(Compositor compositor, [MaybeNull] out object diagnostics)
         {

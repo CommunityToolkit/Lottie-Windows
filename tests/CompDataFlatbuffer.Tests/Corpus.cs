@@ -26,7 +26,7 @@ namespace CommunityToolkit.WinUI.Lottie.CompDataFlatbuffer.Tests
     {
         // The well known keys under which the translator stores its metadata. These are
         // the same values that LottieGen uses to retrieve it.
-        static readonly Guid LottieMetadataKey = new Guid("EA3D6538-361A-4B1C-960D-50A6C35DC0B4");
+        static readonly Guid LottieMetadataKey = new Guid("EA3D6538-361A-4B1C-960D-50A6C35563A5");
         static readonly Guid PropertyBindingNamesKey = new Guid("A115C46A-254C-43E6-A3C7-9DE516C3C3C8");
 
         /// <summary>
