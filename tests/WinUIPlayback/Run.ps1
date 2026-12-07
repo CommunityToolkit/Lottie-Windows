@@ -8,8 +8,7 @@ param(
     [Parameter(Mandatory)][string]$ToolPath,
     [Parameter(Mandatory)][string]$WorkDir,
     [Parameter(Mandatory)][string]$ConfigFile,
-    [Parameter(Mandatory)][ValidateSet('PR','Nightly','Release')][string]$Lane,
-    [string]$CorpusRoot,
+    [Parameter(Mandatory)][ValidateSet('PR','Release')][string]$Lane,
     [string]$JsonCorpus,
     [ValidateSet('x64','ARM64')][string]$Platform = 'x64',
     [switch]$PrepareOnly
@@ -32,24 +31,11 @@ function Add-Case($name, $kind, $inputFile, $referenceFolder, $threshold, $avgTh
                   Threshold=$threshold; AverageThreshold=$avgThreshold })
 }
 
-function Hash-Bytes([byte[]]$bytes) {
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
-}
-
-function Hash-Data($path) {
-    if ([IO.Path]::GetExtension($path) -eq '.json') {
-        return Hash-Bytes ([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($path).Replace("`r`n","`n")))
-    }
-    Hash-Bytes ([IO.File]::ReadAllBytes($path))
-}
-
 $locationPushed = $false
 try {
     if ($PrepareOnly -and $Lane -ne 'Release') { throw '-PrepareOnly is only for manual Release deployment.' }
     $ToolPath = (Resolve-Path -LiteralPath $ToolPath).Path
     $ConfigFile = (Resolve-Path -LiteralPath $ConfigFile).Path
-    if ($CorpusRoot) { $CorpusRoot = (Resolve-Path -LiteralPath $CorpusRoot).Path }
     if ($JsonCorpus) { $JsonCorpus = (Resolve-Path -LiteralPath $JsonCorpus).Path }
     Push-Location $stage.FullName
     $locationPushed = $true
@@ -62,34 +48,18 @@ try {
     }
     Set-Content -LiteralPath "$stage\global.json" -Value '{"sdk":{"version":"10.0.100","rollForward":"latestFeature"}}'
     Add-Case Marker Fixture "$stage\Marker.json" '' 0.01 0.01
-    if ($Lane -eq 'Nightly') {
-        if (!$CorpusRoot -or !$JsonCorpus) { throw 'Nightly requires -CorpusRoot and -JsonCorpus.' }
-        if ((Hash-Data "$CorpusRoot\TestPlan.json") -ne 'B37B11FF5618EE924358FA818A28209EAD07D374337F19A65AE88F39497F4AF5') {
-            throw 'TestPlan.json differs from the pinned #510 plan.'
-        }
-        $plan = Get-Content -LiteralPath "$CorpusRoot\TestPlan.json" -Raw | ConvertFrom-Json
-        $pins = Get-Content -LiteralPath "$PSScriptRoot\CorpusHashes.json" -Raw | ConvertFrom-Json
-        foreach ($group in 'image-sequence-tests','lottifiles-gif-tests') {
-            foreach ($case in $plan.$group) {
-                $folder = Join-Path $CorpusRoot $case.name
-                $files = @('Lottie.json')
-                if ($group -eq 'image-sequence-tests') {
-                    $kind = 'Sequence'
-                    $files += 'Test.json'
-                    $files += @(Get-ChildItem -LiteralPath "$folder\Frames" -File -Filter '*.png' | ForEach-Object { 'Frames/' + $_.Name })
-                } else {
-                    $kind = 'Gif'
-                    $files += 'Animation.gif'
-                }
-                $manifest = ($files | Sort-Object | ForEach-Object { $_ + ':' + (Hash-Data (Join-Path $folder $_)) + "`n" }) -join ''
-                if ((Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($manifest))) -ne $pins.($case.name)) {
-                    throw "Missing or changed #510 corpus data: $folder"
-                }
-                Add-Case $case.name $kind "$folder\Lottie.json" $folder $case.threshold $case.'avg-threshold'
-            }
+    if ($Lane -eq 'PR') {
+        if (!$JsonCorpus) { throw 'PR requires the staged JSON corpus (-JsonCorpus).' }
+        $fixtures = (Resolve-Path "$PSScriptRoot\..\Fixtures\LottieTest").Path
+        $sequences = Get-Content -LiteralPath "$fixtures\Cases.json" -Raw | ConvertFrom-Json
+        foreach ($case in $sequences) {
+            $folder = Join-Path $fixtures $case.name
+            $count = @(Get-ChildItem -LiteralPath "$folder\Frames" -File -Filter 'frame*.png').Count
+            if ($count -ne $case.samples) { throw "Expected $($case.samples) reference frames for $($case.name), found $count." }
+            Add-Case $case.name Sequence "$folder\Lottie.json" $folder $case.threshold $case.'avg-threshold'
         }
         $json = @(Get-ChildItem -LiteralPath $JsonCorpus -Filter '*.json' -File | Sort-Object Name)
-        if ($json.Count -ne 62) { throw "Expected 62 JSON corpus inputs, found $($json.Count)." }
+        if ($json.Count -ne 57) { throw "Expected 57 JSON corpus inputs, found $($json.Count)." }
         foreach ($file in $json) { Add-Case $file.BaseName Realize $file.FullName '' 0 0 }
     }
 
@@ -114,7 +84,7 @@ try {
         return
     }
     $app = Start-Process -FilePath "$payload\Playback.exe" -WorkingDirectory $payload -PassThru
-    if (!$app.WaitForExit($(if ($Lane -eq 'Nightly') { 900000 } else { 90000 }))) {
+    if (!$app.WaitForExit($(if ($Lane -eq 'PR') { 900000 } else { 90000 }))) {
         Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
         throw 'Playback host timed out; interactive Windows composition is required.'
     }

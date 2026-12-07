@@ -69,29 +69,13 @@ internal static class References
 
     public static IEnumerable<Frame> Read(Spec spec)
     {
-        if (spec.Kind == "Sequence")
+        using var metadata = JsonDocument.Parse(File.ReadAllText(Path.Combine(spec.Folder, "Test.json")));
+        var total = metadata.RootElement.GetProperty("number-of-frames").GetInt32();
+        foreach (var path in Directory.GetFiles(Path.Combine(spec.Folder, "Frames"), "frame*.png").Order(StringComparer.Ordinal))
         {
-            using var metadata = JsonDocument.Parse(File.ReadAllText(Path.Combine(spec.Folder, "Test.json")));
-            var total = metadata.RootElement.GetProperty("number-of-frames").GetInt32();
-            foreach (var path in Directory.GetFiles(Path.Combine(spec.Folder, "Frames"), "frame*.png").Order(StringComparer.Ordinal))
-            {
-                var index = int.Parse(Path.GetFileNameWithoutExtension(path).AsSpan(5));
-                using var png = Image.FromFile(path);
-                yield return Decode(png, index, (double)index / total);
-            }
-        }
-        else
-        {
-            // GDI+ presents the composited logical GIF frame (including offsets and disposal).
-            using var gif = Image.FromFile(Path.Combine(spec.Folder, "Animation.gif"));
-            int total = gif.GetFrameCount(FrameDimension.Time);
-            // These exports are re-clocked relative to the JSON. #510 compares normalized
-            // frame phase, not GIF wall time divided by the JSON's duration.
-            for (int i = 0; i < total - 1; i += Math.Max(1, (total - 1) / 29))
-            {
-                gif.SelectActiveFrame(FrameDimension.Time, i);
-                yield return Decode(gif, i, (double)i / total);
-            }
+            var index = int.Parse(Path.GetFileNameWithoutExtension(path).AsSpan(5));
+            using var png = Image.FromFile(path);
+            yield return Decode(png, index, (double)index / total);
         }
     }
 

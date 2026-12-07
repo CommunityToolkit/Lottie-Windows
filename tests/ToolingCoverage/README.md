@@ -13,9 +13,9 @@ It does not build the product or install global tools.
 | CLI formats | Generate binary, DGML, YAML and stats for LightBulb. |
 | Generated source consumers | Build WinUI 3 C# with the candidate Win2D copy target (platform-only, no RID); compile generated C++/WinRT source, header and IDL into a static library using MIDLRT, C++/WinRT and MSVC. No source rewrites or mock WinRT interfaces. |
 
-PR and Release compile MinimalBlur and LightBulb. Nightly additionally compiles
-every JSON in the staged `-JsonCorpus` directory (at least the pinned 62), or
-every `Lottie.json` under `-CorpusRoot` when run directly. `WorkDir\results`
+PR compiles MinimalBlur and the 57 staged JSONs (48 Android inputs, six After
+Effects inputs and three repo samples, including LightBulb). Release compiles
+MinimalBlur and LightBulb. `WorkDir\results`
 contains `tooling-inputs.txt`, `tooling.log`, and, only after all checks pass,
 `tooling-passed.json`. Scratch projects and generated code stay under
 `WorkDir\tc`. Always use a new, short work path.

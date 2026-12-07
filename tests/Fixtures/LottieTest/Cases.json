@@ -1,0 +1,8 @@
+[
+  { "name": "Gradient",     "samples": 30, "threshold": 0.01, "avg-threshold": 0.005 },
+  { "name": "Shadow",       "samples": 30, "threshold": 0.01, "avg-threshold": 0.01 },
+  { "name": "MoveMultiple", "samples": 30, "threshold": 0.01, "avg-threshold": 0.005 },
+  { "name": "BlurOverlap",  "samples": 30, "threshold": 0.01, "avg-threshold": 0.005 },
+  { "name": "RectJump2",    "samples": 11, "threshold": 0.01, "avg-threshold": 0.005 },
+  { "name": "RectJump",     "samples": 30, "threshold": 0.04, "avg-threshold": 0.005 }
+]

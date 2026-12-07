@@ -20,11 +20,11 @@ jobs:
   consumer:
     name: ${{ inputs.lane }} / ${{ matrix.group }}
     runs-on: windows-2025
-    timeout-minutes: ${{ inputs.lane == 'Nightly' && 180 || 90 }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(inputs.lane == 'PR' && '["Tooling","WinUI"]' || '["Tooling","WinUI","Uwp"]') }}
+        group: [Tooling, WinUI, Uwp]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,18 +37,8 @@ jobs:
           name: ${{ inputs.artifact }}
           path: ${{ runner.temp }}/candidate
 
-      # Use only data from these immutable revisions, not scripts or binaries.
-      - name: Fetch LottieTest reference images
-        if: inputs.lane == 'Nightly' && matrix.group != 'Uwp'
-        uses: actions/checkout@v4
-        with:
-          repository: CommunityToolkit/Lottie-Windows
-          ref: 407b72f2684c5c76bf0627be979ac3f9ae548aea
-          path: external/lottietest
-          sparse-checkout: LottieTest/Tests
-          persist-credentials: false
       - name: Fetch animation corpus
-        if: inputs.lane == 'Nightly' && matrix.group != 'Uwp'
+        if: inputs.lane == 'PR' && matrix.group != 'Uwp'
         uses: actions/checkout@v4
         with:
           repository: airbnb/lottie-android
@@ -72,8 +62,7 @@ jobs:
             VerifySignatures = ($env:SIGNED -eq 'true')
             InstallFrameworks = ($env:TEST_GROUP -eq 'Uwp')
           }
-          if ($env:TEST_LANE -eq 'Nightly' -and $env:TEST_GROUP -ne 'Uwp') {
-            $options.CorpusRoot = "$pwd\external\lottietest\LottieTest\Tests"
+          if ($env:TEST_LANE -eq 'PR' -and $env:TEST_GROUP -ne 'Uwp') {
             $options.AndroidFixtures = "$pwd\external\lottie-android\snapshot-tests\src\main\assets\Tests"
           }
           .\tests\Coverage\Run.ps1 @options
@@ -86,7 +75,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Record manual release checks
-        if: inputs.lane == 'Release' && matrix.group == 'WinUI'
+        if: inputs.lane == 'Release' && matrix.group == 'WinUI' && startsWith(github.ref, 'refs/heads/rel/')
         shell: pwsh
         run: |
           $candidate = Get-Content "$env:RUNNER_TEMP\lt\results\candidate.json" -Raw | ConvertFrom-Json

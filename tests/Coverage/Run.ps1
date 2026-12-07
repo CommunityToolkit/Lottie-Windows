@@ -11,8 +11,9 @@ Runs one coverage group against five NuGet packages from the same build.
 Use an interactive Windows desktop for playback, PowerShell 7, .NET 10, and the
 Visual Studio 2026 Windows application and C++ build tools. WorkDir must not
 exist; use a short path for native build tools. Results are in WorkDir\results.
-Nightly WinUI and Tooling also require the two data directories at the revisions
-in package-tests.yml. Release checks reject unsigned packages.
+PR WinUI and Tooling use the checked-in After Effects fixtures and require
+-AndroidFixtures pointing at the Android snapshot data pinned in package-tests.yml.
+Release checks use only repository fixtures and reject unsigned packages.
 .PARAMETER DependencyFeed
 Optional local NuGet feed containing third-party dependencies for offline runs.
 The five Lottie package IDs still resolve exclusively from the candidate feed.
@@ -20,18 +21,17 @@ The five Lottie package IDs still resolve exclusively from the candidate feed.
 Opt in on a disposable UWP test machine to install missing framework APPXs
 from the consumer build's x64 dependencies. Not needed on a configured desktop.
 .EXAMPLE
-.\Run.ps1 -Lane PR -Group WinUI -PackageDir C:\artifacts\packages -WorkDir C:\lt\w1
+.\Run.ps1 -Lane PR -Group WinUI -PackageDir C:\artifacts\packages -WorkDir C:\lt\w1 -AndroidFixtures C:\lottie-android\snapshot-tests\src\main\assets\Tests
 .EXAMPLE
 .\Run.ps1 -Lane Release -Group WinUI -Platform ARM64 -PackageDir C:\signed -WorkDir C:\lt\a1
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('PR','Nightly','Release')][string]$Lane,
+    [Parameter(Mandatory)][ValidateSet('PR','Release')][string]$Lane,
     [Parameter(Mandatory)][ValidateSet('Tooling','WinUI','Uwp')][string]$Group,
     [Parameter(Mandatory)][string]$PackageDir,
     [Parameter(Mandatory)][string]$WorkDir,
     [string]$DependencyFeed,
-    [string]$CorpusRoot,
     [string]$AndroidFixtures,
     [switch]$VerifySignatures,
     [switch]$InstallFrameworks,
@@ -39,7 +39,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Lane -eq 'PR' -and $Group -eq 'Uwp') { throw 'UWP playback belongs to Nightly and Release.' }
+if ($Lane -eq 'PR' -and $Group -ne 'Uwp' -and !$AndroidFixtures) { throw 'PR tooling and WinUI coverage require -AndroidFixtures.' }
 if ($InstallFrameworks -and $Group -ne 'Uwp') { throw 'InstallFrameworks applies only to the Uwp group.' }
 if ($Group -ne 'Tooling' -and (![Environment]::UserInteractive -or [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0)) {
     throw "$Group playback requires an interactive desktop. Run as the signed-in test user, not a Session 0 service."
@@ -77,11 +77,9 @@ try {
         WorkDir = $WorkDir
         ConfigFile = $env:RestoreConfigFile
     }
-    if ($Lane -eq 'Nightly' -and $Group -ne 'Uwp') {
-        if (!$CorpusRoot -or !$AndroidFixtures) { throw 'Nightly requires both pinned reference-data directories.' }
-        $options.CorpusRoot = (Get-Item -LiteralPath $CorpusRoot).FullName
+    if ($Lane -eq 'PR' -and $Group -ne 'Uwp') {
         $options.JsonCorpus = Join-Path $WorkDir 'corpus'
-        & "$PSScriptRoot\Stage-Corpus.ps1" -CorpusRoot $options.CorpusRoot -AndroidFixtures $AndroidFixtures -Destination $options.JsonCorpus
+        & "$PSScriptRoot\Stage-Corpus.ps1" -AndroidFixtures $AndroidFixtures -Destination $options.JsonCorpus
     }
     if ($Group -eq 'WinUI') { $options.Platform = $Platform }
     $script = Join-Path $PSScriptRoot "..\$($dirs[$Group])\Run.ps1"

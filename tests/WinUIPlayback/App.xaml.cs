@@ -54,7 +54,7 @@ public partial class App : Application
             window = new Window { Title = "Lottie package playback", Content = surface };
             window.Activate();
             await WaitFor(() => surface.IsLoaded && surface.XamlRoot != null, "window/compositor");
-            // #510 renders the animated root with soft geometry borders.
+            // Match the antialiased edges in the After Effects references.
             ElementCompositionPreview.GetElementVisual(player).BorderMode = CompositionBorderMode.Soft;
             foreach (var spec in settings.Cases)
             {

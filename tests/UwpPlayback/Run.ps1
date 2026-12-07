@@ -8,8 +8,7 @@ param(
     [Parameter(Mandatory)][string]$ToolPath,
     [Parameter(Mandatory)][string]$WorkDir,
     [Parameter(Mandatory)][string]$ConfigFile,
-    [Parameter(Mandatory)][ValidateSet('Nightly','Release')][string]$Lane,
-    [string]$CorpusRoot,
+    [Parameter(Mandatory)][ValidateSet('PR','Release')][string]$Lane,
     [switch]$InstallFrameworks
 )
 
@@ -55,10 +54,7 @@ try {
     $samples = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..\LottieSamples\Assets").Path
     $fixtures = (New-Item -ItemType Directory "$run\Fixtures").FullName
     Copy-Item -LiteralPath "$samples\LightBulb.json" -Destination $fixtures
-    if ($Lane -eq 'Nightly' -and $CorpusRoot) {
-        $extra = Get-ChildItem -LiteralPath $CorpusRoot -Recurse -File -Filter 'LT_RectJump.json' | Select-Object -First 1
-        if ($extra) { Copy-Item -LiteralPath $extra.FullName -Destination $fixtures }
-    }
+    Copy-Item -LiteralPath "$PSScriptRoot\..\Fixtures\LottieTest\RectJump\Lottie.json" -Destination "$fixtures\RectJump.json"
 
     Invoke-Logged $ToolPath @('-InputFile', "$fixtures\LightBulb.json", '-Language', 'flatbuffer', '-WinUIVersion', '2.8',
         '-MinimumUapVersion','7','-TargetUapVersion','15','-OutputFolder',$fixtures) $run 'generate' 120
@@ -83,7 +79,7 @@ try {
     foreach ($name in 'Directory.Build.props','Directory.Build.targets','Directory.Packages.props') {
         Set-Content -LiteralPath "$run\$name" -Value '<Project />'
     }
-    $flavors = if ($Lane -eq 'Nightly') { 'Modern' } else { 'Modern','Classic' }
+    $flavors = if ($Lane -eq 'PR') { 'Modern' } else { 'Modern','Classic' }
     foreach ($flavor in $flavors) {
         $app = (New-Item -ItemType Directory "$run\$flavor").FullName
         $null = New-Item -ItemType Directory "$app\Assets"

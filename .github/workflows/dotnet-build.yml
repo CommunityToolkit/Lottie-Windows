@@ -1,8 +1,6 @@
 name: Build
 
 on:
-  schedule:
-    - cron: '17 6 * * *'
   push:
     branches:
       - main
@@ -111,11 +109,11 @@ jobs:
           if-no-files-found: error
 
   package_tests:
-    if: github.event_name != 'push'
+    if: github.event_name == 'pull_request'
     needs: build_lottie
     uses: ./.github/workflows/package-tests.yml
     with:
-      lane: ${{ github.event_name == 'schedule' && 'Nightly' || 'PR' }}
+      lane: PR
       artifact: packages
 
   pr_gate:
@@ -188,7 +186,7 @@ jobs:
     needs: sign
     uses: ./.github/workflows/package-tests.yml
     with:
-      lane: ${{ startsWith(github.ref, 'refs/heads/rel/') && 'Release' || 'PR' }}
+      lane: Release
       artifact: signed-packages
       signed: true
 

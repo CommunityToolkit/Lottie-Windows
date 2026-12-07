@@ -4,7 +4,6 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$CorpusRoot,
     [Parameter(Mandatory)][string]$AndroidFixtures,
     [Parameter(Mandatory)][string]$Destination
 )
@@ -15,14 +14,15 @@ $android = Get-Content -LiteralPath "$PSScriptRoot\AndroidFixtures.txt"
 foreach ($name in $android) {
     Copy-Item -LiteralPath (Join-Path $AndroidFixtures "$name.json") -Destination (Join-Path $Destination "LA_$name.json")
 }
-$plan = Get-Content -LiteralPath (Join-Path $CorpusRoot 'TestPlan.json') -Raw | ConvertFrom-Json
-foreach ($test in @($plan.'image-sequence-tests') + @($plan.'lottifiles-gif-tests')) {
+$fixtures = "$PSScriptRoot\..\Fixtures\LottieTest"
+$cases = Get-Content -LiteralPath "$fixtures\Cases.json" -Raw | ConvertFrom-Json
+foreach ($test in $cases) {
     $name = $test.name
     if ($name -notmatch '^[A-Za-z0-9_-]+$') { throw "Invalid reference fixture name: $name" }
-    Copy-Item -LiteralPath (Join-Path $CorpusRoot "$name\Lottie.json") -Destination (Join-Path $Destination "LT_$name.json")
+    Copy-Item -LiteralPath (Join-Path $fixtures "$name\Lottie.json") -Destination (Join-Path $Destination "LT_$name.json")
 }
 foreach ($name in 'LightBulb', 'LottieLogo1', 'LottieLogo1_Modified') {
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\LottieSamples\Assets\$name.json" -Destination $Destination
 }
 $count = @(Get-ChildItem -LiteralPath $Destination -File -Filter '*.json').Count
-if ($count -ne 62) { throw "Expected the pinned 62-file corpus; found $count." }
+if ($count -ne 57) { throw "Expected 48 Android fixtures, six After Effects fixtures, and three samples; found $count JSONs." }

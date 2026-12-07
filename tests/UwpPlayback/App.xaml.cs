@@ -82,11 +82,7 @@ namespace Playback
                     await Log("Rejected: " + ex.Message);
                 }
 
-                var fixtures = await Package.Current.InstalledLocation.GetFolderAsync("Fixtures");
-                if (await fixtures.TryGetItemAsync("LT_RectJump.json") != null)
-                {
-                    await Exercise("LT_RectJump.json", "stream");
-                }
+                await Exercise("RectJump.json", "stream");
 
                 await Finish(local, "PASS");
             }

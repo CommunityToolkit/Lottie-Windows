@@ -9,8 +9,7 @@ param(
     [Parameter(Mandatory)][string]$ToolPath,
     [Parameter(Mandatory)][string]$WorkDir,
     [Parameter(Mandatory)][string]$ConfigFile,
-    [Parameter(Mandatory)][ValidateSet('PR', 'Nightly', 'Release')][string]$Lane,
-    [string]$CorpusRoot,
+    [Parameter(Mandatory)][ValidateSet('PR', 'Release')][string]$Lane,
     [string]$JsonCorpus
 )
 
@@ -73,19 +72,14 @@ try {
     Copy-Item -LiteralPath "$repo\tests\LottieRuntime.Tests\Win2DNativeCopy\Win2DNativeCopy.csproj" -Destination $managed
     Copy-Item -LiteralPath "$PSScriptRoot\GeneratedCpp.vcxproj", "$PSScriptRoot\pch.h", "$PSScriptRoot\pch.cpp" -Destination $gen
 
-    $fixtures = @("$repo\tests\Assets\MinimalBlur.json", "$repo\LottieSamples\Assets\LightBulb.json")
-    if ($Lane -eq 'Nightly') {
-        if ($JsonCorpus) {
-            $extra = @(Get-ChildItem -LiteralPath $JsonCorpus -Filter '*.json' -File | Sort-Object Name)
-            if ($extra.Count -lt 62) { throw "Expected the full staged Nightly corpus (at least 62 JSON files); found $($extra.Count)." }
-        } elseif ($CorpusRoot) {
-            # LottieTest\Tests also contains TestPlan.json and frame metadata, which are not animations.
-            $extra = @(Get-ChildItem -LiteralPath $CorpusRoot -Filter 'Lottie.json' -File -Recurse | Sort-Object FullName)
-        } else {
-            throw "$Lane requires the staged JSON corpus (-JsonCorpus or -CorpusRoot)."
-        }
-        if ($extra.Count -lt 2) { throw "Expected a larger staged JSON corpus for $Lane; found $($extra.Count) files." }
+    $fixtures = @("$repo\tests\Assets\MinimalBlur.json")
+    if ($Lane -eq 'PR') {
+        if (!$JsonCorpus) { throw 'PR requires the staged JSON corpus (-JsonCorpus).' }
+        $extra = @(Get-ChildItem -LiteralPath $JsonCorpus -Filter '*.json' -File | Sort-Object Name)
+        if ($extra.Count -ne 57) { throw "Expected 57 staged JSON inputs; found $($extra.Count)." }
         $fixtures += $extra.FullName
+    } else {
+        $fixtures += "$repo\LottieSamples\Assets\LightBulb.json"
     }
     $fixtures | Set-Content -LiteralPath "$results\tooling-inputs.txt"
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

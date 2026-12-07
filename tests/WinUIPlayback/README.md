@@ -4,11 +4,11 @@ From PowerShell on an interactive Windows desktop:
 
 ```powershell
 .\Run.ps1 -Version $candidateVersion -ToolPath $installedLottieGenExe `
-  -ConfigFile $nugetConfig -WorkDir $isolatedDirectory -Lane PR
+  -ConfigFile $nugetConfig -WorkDir $isolatedDirectory -Lane PR -JsonCorpus $stagedCorpus
 ```
 
-`PR` and `Release` need no external fixtures. `Nightly` additionally requires
-`-CorpusRoot <LottieTest\Tests>` and `-JsonCorpus <flat directory of 62 JSONs>`.
+`PR` reads the After Effects references in `..\Fixtures\LottieTest` and the
+57 JSONs staged by `..\Coverage\Stage-Corpus.ps1`. `Release` needs no external fixtures.
 `-Platform x64|ARM64` defaults to `x64`. The caller owns the work directory
 (new or existing), exact candidate tool, NuGet config/source mapping, and
 `NUGET_PACKAGES`. Every invocation creates a new project/output directory;
@@ -33,22 +33,16 @@ imported.
   resulting frame **without seeking**, then seeks again. It runs once for the
   JSON and for each candidate-generated `.lcomp`. Matching blank images,
   failed capture, premature playback completion or a missing compositor fail.
-* **Nightly visual references:** `LottieTest\Tests` must come from
-  `CommunityToolkit/Lottie-Windows` PR #510, commit
-  `407b72f2684c5c76bf0627be979ac3f9ae548aea`. Only data is read: the plan,
-  `Lottie.json`, `Test.json`, PNG sequences and GIFs. The plan and each case's
-  input manifest are SHA-256 pinned (UTF-8 JSON, LF-normalized); no code is
-  loaded from the corpus. Both formats are compared to six After Effects
-  sequences and five composited GIFs, not to one another. Sparse PNG filenames
-  provide frame indices; progress is `index / number-of-frames`. GIFs use
-  #510's stride `max(1,(count-1)/29)`, excluding the last frame, with progress
-  `index / count` (the reference exports and the JSON can have different
-  durations). GIF offsets, transparency, and disposal are decoded by GDI+.
-  The #510 score counts pixels with RGB Euclidean distance >64, divided by
+* **PR visual references:** The six original After Effects projects, JSON exports
+  and 161 reference PNGs from [LottieTest](https://github.com/CommunityToolkit/Lottie-Windows/tree/407b72f2684c5c76bf0627be979ac3f9ae548aea/LottieTest/Tests)
+  are in `..\Fixtures\LottieTest`. No other checkout is needed for these six cases.
+  Both the JSON and its compiled binary are compared to the same PNGs, not to one
+  another. PNG filenames provide frame indices; progress is `index / number-of-frames`
+  using each project's `Test.json`. The score counts pixels with RGB Euclidean distance >64, divided by
   reference foreground pixels (distance ≥4 from the first reference pixel)
   plus integer `pixelCount/5`. Both the worst and mean scores must be strictly
-  below that case's pinned thresholds.
-* **Nightly broader corpus:** every JSON and every generated `.lcomp` must
+  below that case's thresholds in `Cases.json`.
+* **PR broader corpus:** every JSON and every generated `.lcomp` must
   produce a non-null composition root, positive size and duration. This checks
   realization, not pixel fidelity or external image content.
 
