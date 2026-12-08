@@ -259,6 +259,18 @@ Task("BuildNativeRuntimeTool")
     }
 });
 
+Task("BuildViewerArm32Bundle")
+    .Description("Bundle the ARM32 Viewer with x86 to check cross-SDK compatibility")
+    .Does(() =>
+{
+    MSBuild($"{baseDir}/LottieViewer/LottieViewer.csproj",
+        new MSBuildSettings { ToolPath = GetMSBuildPath(), Restore = true }
+            .SetConfiguration(configuration)
+            .WithProperty("Platform", "x86")
+            .WithProperty("AppxBundlePlatforms", "x86|arm")
+            .WithTarget("Build"));
+});
+
 Task("InheritDoc")
     .Description("Replaces <inheritdoc /> tags in xml comments with content from inherited members")
     .IsDependentOn("Build")
