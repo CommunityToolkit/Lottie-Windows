@@ -7,5 +7,7 @@
   <ItemGroup>
     <PackageDownload Include="Microsoft.WindowsAppSDK" Version="[1.6.241114003]" />
     <PackageDownload Include="Microsoft.Web.WebView2" Version="[1.0.3240.44]" />
+    <PackageDownload Include="Microsoft.UI.Xaml" Version="[2.8.7]" Condition="'$(LottiePackageVersion)' != ''" />
+    <PackageDownload Include="LottieGen.MsBuild" Version="[$(LottiePackageVersion)]" Condition="'$(LottiePackageVersion)' != ''" />
   </ItemGroup>
 </Project>

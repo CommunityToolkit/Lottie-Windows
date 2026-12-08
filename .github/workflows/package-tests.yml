@@ -1,0 +1,89 @@
+name: Package tests
+
+on:
+  workflow_call:
+    inputs:
+      lane:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+      signed:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    name: ${{ inputs.lane }} / ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [Tooling, WinUI, Uwp]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/candidate
+
+      - name: Fetch animation corpus
+        if: inputs.lane == 'PR' && matrix.group != 'Uwp'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: airbnb/lottie-android
+          ref: 05ea92e90381eb8a8ae06855ea2b74f322bebbec
+          path: external/lottie-android
+          sparse-checkout: snapshot-tests/src/main/assets/Tests
+          persist-credentials: false
+
+      - name: Test candidate packages
+        shell: pwsh
+        env:
+          TEST_LANE: ${{ inputs.lane }}
+          TEST_GROUP: ${{ matrix.group }}
+          SIGNED: ${{ inputs.signed }}
+        run: |
+          $options = @{
+            Lane = $env:TEST_LANE
+            Group = $env:TEST_GROUP
+            PackageDir = "$env:RUNNER_TEMP\candidate"
+            WorkDir = "$env:RUNNER_TEMP\lt"
+            VerifySignatures = ($env:SIGNED -eq 'true')
+            InstallFrameworks = ($env:TEST_GROUP -eq 'Uwp')
+          }
+          if ($env:TEST_LANE -eq 'PR' -and $env:TEST_GROUP -ne 'Uwp') {
+            $options.AndroidFixtures = "$pwd\external\lottie-android\snapshot-tests\src\main\assets\Tests"
+          }
+          .\tests\Coverage\Run.ps1 @options
+      - name: Save results and frame differences
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-${{ inputs.lane }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/lt/results
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Record manual release checks
+        if: inputs.lane == 'Release' && matrix.group == 'WinUI' && startsWith(github.ref, 'refs/heads/rel/')
+        shell: pwsh
+        run: |
+          $candidate = Get-Content "$env:RUNNER_TEMP\lt\results\candidate.json" -Raw | ConvertFrom-Json
+          @"
+          Before approving publication of **$($candidate.Version)**, record the device, OS build, package hashes, and playback result for both manual checks:
+
+          1. On actual ARM64 Windows, run the signed WinUI playback lane with ``-Platform ARM64``.
+          2. On an older supported Windows build without UniversalApiContract v15, exercise JSON and binary load, seek, and playback on the device. A contract override on a newer OS is not a substitute.
+
+          Use **signed-packages** from this run. SHA-256 hashes are in **coverage-Release-WinUI/candidate.json**. Neither check is performed by this hosted x64 job.
+          "@ >> $env:GITHUB_STEP_SUMMARY
