@@ -3,6 +3,7 @@
 ## Prerequisites
 * [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (selected by <code>global.json</code>)
 * Windows SDK May 2019 Update (18362) and Windows SDK 10.0.26100
+* Windows SDK 10.0.22621 only if building ARM32 Lottie Viewer, including the full Viewer bundle
 * Visual Studio 2026 or later, with the .NET desktop and Universal Windows Platform development workloads
 
 ## As the GitHub Actions build does it

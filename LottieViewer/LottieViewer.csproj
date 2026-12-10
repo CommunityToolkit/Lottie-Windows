@@ -5,6 +5,8 @@
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <!-- 22621 is the last Windows SDK that supports packaging ARM32 UWP apps. -->
+    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' and '$(Platform)' == 'ARM' ">10.0.22621.0</TargetPlatformVersion>
     <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.26100.0</TargetPlatformVersion>
   </PropertyGroup>
   <PropertyGroup>
@@ -14,6 +16,8 @@
     <AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
     <AppxBundle>Always</AppxBundle>
     <AppxBundlePlatforms>x86|x64|arm|arm64</AppxBundlePlatforms>
+    <!-- A bundle requires identical dependencies. Keep the manifest's MaxVersionTested instead of substituting each architecture's SDK. -->
+    <AppxOSMaxVersionTestedReplaceManifestVersion>false</AppxOSMaxVersionTestedReplaceManifestVersion>
     <AppxPackageSigningEnabled>False</AppxPackageSigningEnabled>
     <AssemblyName>LottieViewer</AssemblyName>
     <DefaultLanguage>en-US</DefaultLanguage>
